@@ -23,7 +23,8 @@ Iy = Y/2
 Iz = Z/2
 
 # raising and lowering operators: I± = Ix ± iIy.
-# used in relaxation modelling and signal detection.Ip = Ix + 1j * Iy
+# used in relaxation modelling and signal detection.
+Ip = Ix + 1j * Iy
 Im = Ix - 1j * Iy
 
 # helper funcs
