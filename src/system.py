@@ -1,0 +1,160 @@
+import numpy as np
+from scipy import constants
+
+HBAR = constants.hbar
+KB = constants.Boltzmann
+
+# helperfunc
+def handle_scalar_parameter(x, n):
+    if np.isscalar(x):
+        return np.full(n, x)
+
+    arr = np.asarray(x)
+    if arr.shape != (n,):
+        raise ValueError(f"Expected length {n}, but got shape {arr.shape}")
+    return arr
+
+# gyromagnetic ratio for spin 1/2 nuclei
+class NUCLEI_SPECIES:
+    H1    = "H1"
+    C13   = "C13"
+    N15   = "N15"
+    F19   = "F19"
+    P31   = "P31"
+    Cd113 = "Cd113"
+
+GYROMAGNETIC_RATIOS = {
+    "H1":    2.67522e8,
+    "C13":   6.72828e7,
+    "N15":  -2.71262e7,
+    "F19":   2.51662e8,
+    "P31":   1.08291e8,
+    "Cd113":-5.9609e7
+}
+MAGNETOGYRIC_RATIOS = GYROMAGNETIC_RATIOS
+
+class SpinSystem:
+    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300):
+        """
+        __init__
+            nucleus	            Common nuclear species	                    String
+            B0	                Static magnetic field	                    T
+            chemical_shifts	    Array of chemical shifts for each spin	    ppm
+            T1	                Scalar or array of relaxation times	        s
+            T2	                Scalar or array of relaxation times	        s
+            temperature	        System temperature	                        K
+        """
+
+        # checks [AI] -------
+        if species not in GYROMAGNETIC_RATIOS:
+            raise ValueError(f"Unsupported nucleus: {species}")
+        if not np.isfinite(B0) or B0 <= 0:
+            raise ValueError("B0 must be finite and positive")
+        if not np.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Temperature must be finite and positive")
+
+        chemical_shifts = np.atleast_1d(np.asarray(chemical_shifts, dtype=float))
+        if chemical_shifts.ndim != 1 or chemical_shifts.size == 0:
+            raise ValueError("Chemical shifts must be a non-empty 1D array")
+        if not np.all(np.isfinite(chemical_shifts)):
+            raise ValueError("Chemical shifts must be finite")
+        n = len(chemical_shifts)
+
+        T1 = handle_scalar_parameter(T1, n).astype(float)
+        T2 = handle_scalar_parameter(T2, n).astype(float)
+
+        if not np.all(T1 > 0):
+            raise ValueError("T1 must be positive")
+        if not np.all(T2 > 0):
+            raise ValueError("T2 must be positive")
+        if np.any(T2 > 2 * T1):
+            raise ValueError("T2 cannot exceed 2*T1")
+        # checks [AI] -------
+
+        self.nucleus_species = species
+        self.gamma = GYROMAGNETIC_RATIOS[species]
+        self.B0 = B0
+        self.temperature = temperature
+        self.I = 0.5 # nuclear spin quantum no.
+        self.chemical_shifts = chemical_shifts
+        self.T1 = T1
+        self.T2 = T2
+        self.couplings = {}
+    
+    #props
+    @property
+    def n(self):
+        return len(self.chemical_shifts)
+
+    @property
+    def dim(self):
+        return 2**self.n
+
+    @property
+    def beta(self):
+        return 1 / (KB * self.temperature)
+
+    @property
+    def R1(self):
+        return 1/self.T1
+
+    @property
+    def R2(self):
+        return 1/self.T2
+
+    @property
+    def larmor_angular_frequency(self): # w0
+        return -self.gamma * self.B0
+
+    @property
+    def larmor_frequency(self): # f0
+        return self.larmor_angular_frequency/(2*np.pi)
+
+    @property
+    def reference_chemical_shift(self):
+        # Centre the RF transmitter to minimize the maximum absolute resonance offset across all spins.
+        return (np.min(self.chemical_shifts) + np.max(self.chemical_shifts)) / 2
+
+    @property
+    def reference_angular_frequency(self):
+        # Angular frequency of the common rotating reference frame.
+        return self.larmor_angular_frequency * (1 + self.reference_chemical_shift * 1e-6)
+
+    def offset(self, i):
+        # Omega_i = omega_i - omega_ref.
+        # Direct calculation avoids floating-point cancellation.
+        return self.larmor_angular_frequency * (self.chemical_shifts[i] - self.reference_chemical_shift) * 1e-6
+
+    # val
+    def _validate_index(self, i):
+        if not isinstance(i, (int, np.integer)) or not 0 <= i < self.n:
+            raise IndexError(f"Invalid spin index: {i}")
+
+    # coupling management
+    def add_coupling(self, i, j, J):
+        self._validate_index(i) 
+        self._validate_index(j)
+        if i == j:
+            raise ValueError("Self-coupling is not allowed")
+        if not np.isfinite(J):
+            raise ValueError("J-coupling must be finite")
+
+        self.couplings[tuple(sorted((i, j)))] = J
+
+    def get_coupling(self, i, j):
+        self._validate_index(i)
+        self._validate_index(j)
+
+        return self.couplings.get(tuple(sorted((i, j))), 0.0)
+
+    # individual freq
+    def resonance_angular_frequency(self, i): # fi
+        self._validate_index(i)
+
+        w0 = self.larmor_angular_frequency
+        delta = self.chemical_shifts[i]
+
+        return w0 * (1 + delta * 1e-6)
+
+    def resonance_frequency(self, i): # fi
+        return self.resonance_angular_frequency(i)/(2*np.pi)
