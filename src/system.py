@@ -4,8 +4,8 @@ from scipy import constants
 HBAR = constants.hbar
 KB = constants.Boltzmann
 
-# helperfunc
 def handle_scalar_parameter(x, n):
+    # helper func to broadcast a scalar parameter across n spins
     if np.isscalar(x):
         return np.full(n, x)
 
@@ -84,54 +84,65 @@ class SpinSystem:
     #props
     @property
     def n(self):
+        # no. of spins in system
         return len(self.chemical_shifts)
 
     @property
     def dim(self):
+        # hilbert space dimension
         return 2**self.n
 
     @property
     def beta(self):
+        # inverse thermal energy: beta = 1/(k_B * T).
         return 1 / (KB * self.temperature)
 
     @property
     def R1(self):
+        # longitudinal relaxation rate: R1 = 1/T1.
         return 1/self.T1
 
     @property
     def R2(self):
+        # transverse relaxation rate: R2 = 1/T2.
         return 1/self.T2
 
     @property
-    def larmor_angular_frequency(self): # w0
+    def larmor_angular_frequency(self):
+        # larmor angular frequency: omega_0 = -gamma * B0.
         return -self.gamma * self.B0
 
     @property
-    def larmor_frequency(self): # f0
+    def larmor_frequency(self):
+        # angular frequency to signed frequency: f0 = omega_0/(2*pi).
         return self.larmor_angular_frequency/(2*np.pi)
 
     @property
     def reference_chemical_shift(self):
-        # Centre the RF transmitter to minimize the maximum absolute resonance offset across all spins.
+        # delta_ref = (delta_min + delta_max)/2.
+        # centres the transmitter to minimize the maximum resonance offset.
         return (np.min(self.chemical_shifts) + np.max(self.chemical_shifts)) / 2
 
     @property
     def reference_angular_frequency(self):
-        # Angular frequency of the common rotating reference frame.
+        # omega_ref = omega_0 * (1 + delta_ref * 10^-6).
+        # angular frequency of the common rotating reference frame.
         return self.larmor_angular_frequency * (1 + self.reference_chemical_shift * 1e-6)
 
     def offset(self, i):
-        # Omega_i = omega_i - omega_ref.
-        # Direct calculation avoids floating-point cancellation.
+        # Omega_i = omega_i - omega_ref, expressed in rad/s.
+        # Determines chemical shift evolution in the rotating frame.
         return self.larmor_angular_frequency * (self.chemical_shifts[i] - self.reference_chemical_shift) * 1e-6
 
     # val
     def _validate_index(self, i):
+        # ensures valid spin: 0<=i<n
         if not isinstance(i, (int, np.integer)) or not 0 <= i < self.n:
             raise IndexError(f"Invalid spin index: {i}")
 
     # coupling management
     def add_coupling(self, i, j, J):
+        # registers scalar coupling J_ij in Hz between two distinct spins
         self._validate_index(i) 
         self._validate_index(j)
         if i == j:
@@ -142,13 +153,16 @@ class SpinSystem:
         self.couplings[tuple(sorted((i, j)))] = J
 
     def get_coupling(self, i, j):
+        # returns the scalar coupling J_ij, or zero if no coupling is defined.
         self._validate_index(i)
         self._validate_index(j)
 
         return self.couplings.get(tuple(sorted((i, j))), 0.0)
 
     # individual freq
-    def resonance_angular_frequency(self, i): # fi
+    def resonance_angular_frequency(self, i):
+        # omega_i = omega_0 * (1 + delta_i * 10^-6).
+        # laboratory-frame resonance frequency including chemical shift.
         self._validate_index(i)
 
         w0 = self.larmor_angular_frequency

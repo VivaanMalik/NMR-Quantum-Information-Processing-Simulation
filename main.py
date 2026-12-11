@@ -58,7 +58,7 @@ sim.RY(np.pi/2)
 
 # FID
 SW = 1000                    # spectral half-width 
-TD = 32768                   # number of complex time domain points
+TD = 16384                   # number of complex time domain points
 
 dwell_time = 1 / (2 * SW)    # sampling interval
 points = TD

@@ -7,12 +7,21 @@ from . import hamiltonian
 from . import evolution
 
 def detection_operator(spin_system:system.SpinSystem): 
+    # Reduced density matrix: rho_A = Tr_B(rho_AB).
+    # Traces out discarded spins to obtain the retained subsystem.
     return sum(operators.embed(operators.Ip, i, spin_system.n) for i in range(spin_system.n))
 
 def signal(rho, detector):
+    # Complex NMR signal: s(t) = Tr(rho(t)*F+).
+    # Real and imaginary components represent transverse X and Y magnetization.
     return state.expectation(rho, detector)
 
 def fid(rho, spin_system:system.SpinSystem, dwell_time, points):
+    # Simulates Free Induction Decay under H_int = H_CS + H_J.
+    # Samples s(t) = Tr(rho(t)*F+) at t_k = k*dwell_time.
+    # Includes longitudinal and transverse relaxation.
+
+    # Sampling interval: dwell_time = 1/(2*SW), where SW is the spectral half-width.
     time_array = dwell_time * np.linspace(0, points-1, points)
     detection_op = detection_operator(spin_system)
     Hint = hamiltonian.internal(spin_system)
@@ -45,6 +54,9 @@ def fid(rho, spin_system:system.SpinSystem, dwell_time, points):
     return time_array, out
 
 def spectrum(fid_signal, dwell_time, n_fft=None, phase=0):
+    # Converts the time-domain FID into a frequency-domain NMR spectrum.
+    # S(f) = integral[s(t)*exp(-i*2*pi*f*t) dt].
+    # Includes zero-filling and zero-order phase correction.
     TD = len(fid_signal)
 
     if n_fft is None:
