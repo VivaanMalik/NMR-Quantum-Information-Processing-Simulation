@@ -131,7 +131,7 @@ class SpinSystem:
 
     def offset(self, i):
         # Omega_i = omega_i - omega_ref, expressed in rad/s.
-        # Determines chemical shift evolution in the rotating frame.
+        # determines chemical shift evolution in the rotating frame.
         return self.larmor_angular_frequency * (self.chemical_shifts[i] - self.reference_chemical_shift) * 1e-6
 
     # val
