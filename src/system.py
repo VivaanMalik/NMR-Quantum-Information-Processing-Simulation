@@ -45,23 +45,25 @@ class SpinSystem:
             temperature	        System temperature	                        K
         """
 
+        self.chemical_shifts = np.atleast_1d(np.asarray(chemical_shifts, dtype=float))
+        self.nucleus_species = handle_scalar_parameter(species, self.n)
+
         # checks [AI] -------
-        if species not in GYROMAGNETIC_RATIOS:
-            raise ValueError(f"Unsupported nucleus: {species}")
+        for ns in self.nucleus_species:
+            if ns not in GYROMAGNETIC_RATIOS:
+                raise ValueError(f"Unsupported nucleus: {species}")
         if not np.isfinite(B0) or B0 <= 0:
             raise ValueError("B0 must be finite and positive")
         if not np.isfinite(temperature) or temperature <= 0:
             raise ValueError("Temperature must be finite and positive")
 
-        chemical_shifts = np.atleast_1d(np.asarray(chemical_shifts, dtype=float))
-        if chemical_shifts.ndim != 1 or chemical_shifts.size == 0:
+        if self.chemical_shifts.ndim != 1 or self.chemical_shifts.size == 0:
             raise ValueError("Chemical shifts must be a non-empty 1D array")
-        if not np.all(np.isfinite(chemical_shifts)):
+        if not np.all(np.isfinite(self.chemical_shifts)):
             raise ValueError("Chemical shifts must be finite")
-        n = len(chemical_shifts)
 
-        T1 = handle_scalar_parameter(T1, n).astype(float)
-        T2 = handle_scalar_parameter(T2, n).astype(float)
+        T1 = handle_scalar_parameter(T1, self.n).astype(float)
+        T2 = handle_scalar_parameter(T2, self.n).astype(float)
 
         if not np.all(T1 > 0):
             raise ValueError("T1 must be positive")
@@ -71,12 +73,10 @@ class SpinSystem:
             raise ValueError("T2 cannot exceed 2*T1")
         # checks [AI] -------
 
-        self.nucleus_species = species
-        self.gamma = GYROMAGNETIC_RATIOS[species]
+        self.gamma = np.array([GYROMAGNETIC_RATIOS[s] for s in self.nucleus_species])
         self.B0 = B0
         self.temperature = temperature
         self.I = 0.5 # nuclear spin quantum no.
-        self.chemical_shifts = chemical_shifts
         self.T1 = T1
         self.T2 = T2
         self.couplings = {}
@@ -108,6 +108,13 @@ class SpinSystem:
         return 1/self.T2
 
     @property
+    def channels(self):
+        return list(dict.fromkeys(self.nucleus_species))
+
+    def channel_spins(self, species):
+        return np.flatnonzero(self.nucleus_species == species)
+
+    @property
     def larmor_angular_frequency(self):
         # larmor angular frequency: omega_0 = -gamma * B0.
         return -self.gamma * self.B0
@@ -117,22 +124,37 @@ class SpinSystem:
         # angular frequency to signed frequency: f0 = omega_0/(2*pi).
         return self.larmor_angular_frequency/(2*np.pi)
 
+    def resonance_angular_frequency(self, i):
+        # omega_i = omega_0 * (1 + delta_i * 10^-6).
+        # laboratory-frame resonance frequency including chemical shift.
+        self._validate_index(i)
+        return self.larmor_angular_frequency[i] * (1 + self.chemical_shifts[i] * 1e-6)
+
+    def resonance_frequency(self, i): # fi
+        return self.resonance_angular_frequency(i)/(2*np.pi)
+
     @property
     def reference_chemical_shift(self):
-        # delta_ref = (delta_min + delta_max)/2.
-        # centres the transmitter to minimize the maximum resonance offset.
-        return (np.min(self.chemical_shifts) + np.max(self.chemical_shifts)) / 2
+        out = np.zeros(self.n)
+
+        for species in self.channels:
+            indices = self.channel_spins(species)
+            shifts = self.chemical_shifts[indices]
+
+            out[indices] = (shifts.min() + shifts.max())/2
+
+        return out
 
     @property
     def reference_angular_frequency(self):
-        # omega_ref = omega_0 * (1 + delta_ref * 10^-6).
-        # angular frequency of the common rotating reference frame.
-        return self.larmor_angular_frequency * (1 + self.reference_chemical_shift * 1e-6)
+        return self.larmor_angular_frequency * (1 + self.reference_chemical_shift*1e-6)
+
+    @property
+    def reference_frequency(self):
+        return self.reference_angular_frequency/(2*np.pi)
 
     def offset(self, i):
-        # Omega_i = omega_i - omega_ref, expressed in rad/s.
-        # determines chemical shift evolution in the rotating frame.
-        return self.larmor_angular_frequency * (self.chemical_shifts[i] - self.reference_chemical_shift) * 1e-6
+        return self.larmor_angular_frequency[i] * (self.chemical_shifts[i] - self.reference_chemical_shift[i])*1e-6
 
     # val
     def _validate_index(self, i):
@@ -158,17 +180,3 @@ class SpinSystem:
         self._validate_index(j)
 
         return self.couplings.get(tuple(sorted((i, j))), 0.0)
-
-    # individual freq
-    def resonance_angular_frequency(self, i):
-        # omega_i = omega_0 * (1 + delta_i * 10^-6).
-        # laboratory-frame resonance frequency including chemical shift.
-        self._validate_index(i)
-
-        w0 = self.larmor_angular_frequency
-        delta = self.chemical_shifts[i]
-
-        return w0 * (1 + delta * 1e-6)
-
-    def resonance_frequency(self, i): # fi
-        return self.resonance_angular_frequency(i)/(2*np.pi)

@@ -11,11 +11,16 @@ def zeeman(spin_system:system.SpinSystem):
     n = spin_system.n
     return sum(spin_system.resonance_angular_frequency(i) * operators.embed(operators.Iz, i, n) for i in range(n))
 
-def chemical_shift(spin_system, carrier_offset=0):
+def chemical_shift(spin_system, carrier_offset=0, channel=None):
     # H_CS = Σ_i (Omega_i - 2*pi*carrier_offset) * Iz_i.
     # describes resonance offset evolution relative to the RF carrier.
-    n = spin_system.n
-    return sum((spin_system.offset(i) - 2*np.pi*carrier_offset) * operators.embed(operators.Iz, i, n) for i in range(n))
+    H = np.zeros((spin_system.dim, spin_system.dim), dtype=complex)
+    for i in range(spin_system.n):
+        offset = spin_system.offset(i)
+        if channel is None or spin_system.nucleus_species[i] == channel:
+            offset -= 2*np.pi*carrier_offset
+        H += offset * operators.embed(operators.Iz, i, spin_system.n)
+    return H
 
 def coupling(spin_system:system.SpinSystem):
     # H_J = 2*pi * Σ_(i<j) J_ij * Iz_i * Iz_j.
@@ -32,29 +37,25 @@ def laboratory(spin_system:system.SpinSystem):
     # static laboratory-frame Hamiltonian used for thermal equilibrium.
     return zeeman(spin_system) + coupling(spin_system)
 
-def internal(spin_system, carrier_offset=0):
+def internal(spin_system, carrier_offset=0, channel=None):
     # H_int = H_CS + H_J.
     # governs free evolution in the rotating frame without RF irradiation.
-    return chemical_shift(spin_system, carrier_offset) + coupling(spin_system)
+    return chemical_shift(spin_system, carrier_offset, channel) + coupling(spin_system)
 
-def rf(spin_system, amplitude, phase):
+def rf(spin_system, amplitude, phase, channel=None):
     # H_RF = omega_1 * Σ_i (Ix_i*cos(phi) + Iy_i*sin(phi)).
     # describes the RF interaction with all homonuclear spins, where omega_1 = -gamma*B1 = -sign(gamma)*2*pi*amplitude.
-    w1 = -np.sign(spin_system.gamma)*2*np.pi*amplitude
-    hamiltonian = np.zeros((spin_system.dim, spin_system.dim), dtype=complex)
-    n = spin_system.n
-
+    H = np.zeros((spin_system.dim, spin_system.dim), dtype=complex)
     rf_op = operators.Ix*np.cos(phase) + operators.Iy*np.sin(phase)
+    indices = (range(spin_system.n) if channel is None else spin_system.channel_spins(channel))
 
-    for i in range(n):
-        # embed is linear
-        # hamiltonian += operators.embed(operators.Ix, i, n)*np.cos(phase) + operators.embed(operators.Iy, i, n)*np.sin(phase)
-        hamiltonian += operators.embed(rf_op, i, n)
+    for i in indices:
+        w1 = -np.sign(spin_system.gamma[i])*2*np.pi*amplitude
+        H += w1 * operators.embed(rf_op, i, spin_system.n)
 
-    hamiltonian*=w1
-    return hamiltonian
+    return H
 
-def total(spin_system, amplitude, phase, carrier_offset=0):
+def total(spin_system, amplitude, phase, carrier_offset=0, channel=None):
     # H_tot = H_CS + H_J + H_RF.
     # Governs spin evolution during finite-duration RF pulses, accounting for resonance offsets and coupling simultaneously.
-    return internal(spin_system, carrier_offset) + rf(spin_system, amplitude, phase)
+    return internal(spin_system, carrier_offset, channel) + rf(spin_system, amplitude, phase, channel)

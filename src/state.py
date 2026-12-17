@@ -47,30 +47,85 @@ def bloch_vector(rho, i):
         [expectation(rho_i, operators.Z)]
     ]).real
 
-def prepare(rho, spin_system, bitstring="00"):
+def temporal_cycle(n):
+    if n == 1:
+        return []
+    if n == 2:
+        return [(0, 1), (1, 0)]
+    limit = (1 << n) - 1
+    high = 1 << (n - 1)
+    # Find a feedback polynomial with maximum period
+    for mask in range(1, limit + 1, 2):
+        x = 1
+        for k in range(1, limit + 1):
+            x = ((x << 1) & limit) ^ (mask if x & high else 0)
+            if x == 1:
+                break
+        if k == limit and x == 1:
+            break
+    else:
+        raise RuntimeError("No full cycle found")
+    circuit = []
+    # Cyclic shift using SWAP decompositions
+    for i in range(n - 1):
+        circuit.extend([
+            (i, i + 1),
+            (i + 1, i),
+            (i, i + 1)
+        ])
+    # Feedback using CNOT gates
+    for i in range(n - 1):
+        if mask & (1 << (n - 1 - i)):
+            circuit.append((n - 1, i))
+
+    return circuit
+
+def prepare(rho, spin_system, bitstring=None, history=None):
     # prepares an approximate two-qubit pseudo-pure state by temporal averaging.
     # cyclically permutes |01>, |10>, |11> while ideally preserving |00>.
+    n = spin_system.n
+    experiments = 2**n - 1
 
-    # Experiment 1: No operation
-    rho1 = rho.copy()
+    if bitstring is None:
+        bitstring = "0" * n
 
-    # Experiment 2: CX(0, 1) -> CX(1, 0)
-    rho2 = gates.CX(rho.copy(), spin_system, 0, 1)
-    rho2 = gates.CX(rho2, spin_system, 1, 0)
+    histories = []
+    circuit = temporal_cycle(n) if n > 1 else []
+    rho_sum = np.zeros_like(rho, dtype=complex)
 
-    # Experiment 3: CX(1, 0) -> CX(0, 1)
-    rho3 = gates.CX(rho.copy(), spin_system, 1, 0)
-    rho3 = gates.CX(rho3, spin_system, 0, 1)
+
+    for k in range(experiments):
+
+        branch = rho.copy()
+        branch_history = [] if history is not None else None
+
+        # Use the shorter forward or inverse sequence
+        if k <= experiments // 2:
+            operations = circuit * k
+        else:
+            operations = circuit[::-1] * (experiments - k)
+
+        for control, target in operations:
+            branch = gates.CX(branch, spin_system, control, target, history=branch_history)
+
+        rho_sum += branch
+
+        if history is not None:
+            histories.append(branch_history)
 
     # Temporal averaging
-    rho = (rho1 + rho2 + rho3)/3
+    rho = rho_sum / experiments
 
-    # cyclically permute and average the populations of |01>, |10>, and |11> while preserving |00> to approximate a pseudo-pure state from thermal equilibrium.
-
+    # Convert to desired basis state
+    final_history = [] if history is not None else None
 
     for i, bit in enumerate(bitstring):
         if bit == "1":
-            rho = gates.X(rho, spin_system, i)
+            rho = gates.X(rho, spin_system, i, history=final_history)
+
+    if history is not None:
+        history["experiments"] = histories
+        history["basis_rotation"] = final_history
 
     return rho
 
@@ -94,6 +149,19 @@ def partial_trace(rho, keep):
         rho = np.trace(rho, axis1=i, axis2=i+n)
         n -= 1
     return rho.reshape(2**n, 2**n)
+
+def polarization(rho):
+    # epsilon = (d*rho(0,0) -1)/(d-1    )
+    d = rho.shape[0]
+    return (d*rho[0, 0].real-1)/(d-1)
+
+def effective_state(rho, epsilon):
+    if abs(epsilon) < 1e-15:
+        raise ValueError("Reference polarization is zero")
+
+    d = rho.shape[0]
+    identity = np.eye(d) / d
+    return identity + (rho - identity) / epsilon
 
 def validate_state(rho, tol=1e-10):
     shape = rho.shape

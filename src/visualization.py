@@ -1,881 +1,127 @@
-# THIS PURELY VIBECODED, I HATE FRONTEND
+"""Local, read-only NMR results workbench. No web server or frontend dependency."""
+import json
+from pathlib import Path
+import webbrowser
 
 import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
-from mpl_toolkits.mplot3d.art3d import Line3DCollection
-from matplotlib.ticker import MaxNLocator
-
-
-# Styling
-
-BG = '#101216'
-FG = '#ECEFF4'
-MUTED = '#A2ABB9'
-GRID = '#414956'
-BLUE = '#63B5F6'
-TEAL = '#62D6C5'
-YELLOW = '#F5D76E'
-RED = '#F08383'
-
-STYLE = {
-    'figure.facecolor': BG,
-    'axes.facecolor': BG,
-    'savefig.facecolor': BG,
-    'savefig.edgecolor': BG,
-    'text.color': FG,
-    'axes.labelcolor': FG,
-    'axes.edgecolor': GRID,
-    'xtick.color': MUTED,
-    'ytick.color': MUTED,
-    'font.family': 'DejaVu Sans',
-    'font.size': 11,
-    'mathtext.fontset': 'stix',
-    'axes.titlesize': 17,
-    'axes.titlepad': 17,
-    'axes.labelpad': 10,
-    'axes.spines.top': False,
-    'axes.spines.right': False,
-    'axes.formatter.use_mathtext': True,
-    'grid.color': GRID,
-    'grid.alpha': 0.32,
-    'legend.frameon': False,
-    'legend.labelcolor': FG,
-    'figure.dpi': 130,
-    'savefig.dpi': 220,
-}
-
-MATRIX_CMAP = LinearSegmentedColormap.from_list(
-    'coherence',
-    ['#E58B79', '#743B43', BG, '#245D76', '#72D9D0']
-)
-
-PATH_CMAP = LinearSegmentedColormap.from_list(
-    'trajectory', [BLUE, TEAL, YELLOW]
-)
-
-
-# General plotting helpers
-
-def _style_axes(ax, title, xlabel, ylabel):
-
-    ax.set_title(title, loc='left', fontsize=14, pad=10)
-    ax.set(xlabel=xlabel, ylabel=ylabel)
-    ax.set_axisbelow(True)
-    ax.grid(axis='y', linewidth=0.7)
-
-    ax.xaxis.set_major_locator(MaxNLocator(7))
-    ax.yaxis.set_major_locator(MaxNLocator(5))
-
-    ax.axhline(
-        0, color=MUTED, alpha=0.45,
-        lw=0.8, zorder=1
-    )
-
-
-def _axes(title, xlabel, ylabel, figsize=(8.8, 4.3)):
-
-    fig, ax = plt.subplots(
-        figsize=figsize,
-        layout='constrained'
-    )
-
-    _style_axes(ax, title, xlabel, ylabel)
-
-    return fig, ax
-
-
-# Bloch sphere visualization
-
-def _sphere(title):
-
-    fig = plt.figure(
-        figsize=(6.6, 6.4),
-        layout='constrained'
-    )
-
-    ax = fig.add_subplot(projection='3d')
-    ax.set_title(title, loc='left', pad=8)
-
-    u = np.linspace(0, 2*np.pi, 100)
-    v = np.linspace(0, np.pi, 60)
-
-    x = np.outer(np.cos(u), np.sin(v))
-    y = np.outer(np.sin(u), np.sin(v))
-    z = np.outer(np.ones_like(u), np.cos(v))
-
-    ax.plot_wireframe(
-        x, y, z,
-        rstride=10,
-        cstride=10,
-        color=BLUE,
-        alpha=0.17,
-        linewidth=0.6
-    )
-
-    zero = np.zeros_like(u)
-
-    for a, b, c in [
-        (np.cos(u), np.sin(u), zero),
-        (np.cos(u), zero, np.sin(u)),
-        (zero, np.cos(u), np.sin(u))
-    ]:
-        ax.plot(
-            a, b, c,
-            color=MUTED,
-            lw=0.8,
-            alpha=0.43
-        )
-
-    for axis, label in zip(
-        np.eye(3), (r'$x$', r'$y$', r'$z$')
-    ):
-
-        ax.plot(
-            *np.stack((-1.08*axis, 1.08*axis)).T,
-            color=MUTED,
-            alpha=0.55,
-            lw=0.9
-        )
-
-        ax.text(
-            *(1.17*axis),
-            label,
-            color=FG,
-            fontsize=15,
-            ha='center',
-            va='center'
-        )
-
-    ax.text(
-        0, 0, 1.32,
-        r'$|0\rangle$',
-        color=FG,
-        ha='center',
-        fontsize=13
-    )
-
-    ax.text(
-        0, 0, -1.20,
-        r'$|1\rangle$',
-        color=FG,
-        ha='center',
-        fontsize=13
-    )
-
-    ax.set(
-        xlim=(-1.23, 1.23),
-        ylim=(-1.23, 1.23),
-        zlim=(-1.35, 1.35)
-    )
-
-    ax.set_box_aspect((2.46, 2.46, 2.70))
-    ax.set_proj_type('ortho')
-    ax.view_init(elev=23, azim=-55)
-    ax.set_axis_off()
-
-    return fig, ax
-
-
-def _vector(ax, M, color=YELLOW):
-
-    x, y, z = np.asarray(M).reshape(3).real
-
-    ax.quiver(
-        0, 0, 0, x, y, z,
-        color=color,
-        linewidth=2.5,
-        arrow_length_ratio=0.14,
-        normalize=False
-    )
-
-    ax.scatter(
-        x, y, z,
-        color=color,
-        s=26,
-        depthshade=False
-    )
-
-
-def plot_bloch(M, title='Bloch sphere'):
-
-    with plt.rc_context(STYLE):
-
-        fig, ax = _sphere(title)
-
-        _vector(ax, M)
-
-        ax.text2D(
-            0.03, 0.04,
-            rf'$|\mathbf{{M}}|={np.linalg.norm(M):.4g}$',
-            transform=ax.transAxes,
-            color=YELLOW,
-            fontsize=13
-        )
-
-    return fig, ax
-
-
-def plot_bloch_trajectory(
-    trajectory,
-    title='Bloch trajectory'
-):
-
-    path = np.asarray(trajectory).reshape(-1, 3).real
-
-    with plt.rc_context(STYLE):
-
-        fig, ax = _sphere(title)
-
-        segments = np.stack(
-            (path[:-1], path[1:]),
-            axis=1
-        )
-
-        collection = Line3DCollection(
-            segments,
-            cmap=PATH_CMAP,
-            norm=Normalize(0, 1),
-            linewidths=2.4
-        )
-
-        collection.set_array(
-            np.linspace(0, 1, len(segments))
-        )
-
-        ax.add_collection3d(collection)
-
-        ax.scatter(
-            *path[0],
-            color=BLUE,
-            s=38,
-            depthshade=False,
-            label='Start'
-        )
-
-        _vector(ax, path[-1])
-
-        ax.scatter(
-            *path[-1],
-            color=YELLOW,
-            s=38,
-            depthshade=False,
-            label='End'
-        )
-
-        ax.legend(loc='lower left')
-
-    return fig, ax
-
-
-# Density matrix visualization
-
-def _matrix_panel(
-    ax,
-    data,
-    scale,
-    title='',
-    show_y=True,
-    show_x=True,
-    physical=False
-):
-
-    d = data.shape[0]
-    n = d.bit_length() - 1
-
-    labels = [
-        rf'$|{i:0{n}b}\rangle$'
-        for i in range(d)
-    ]
-
-    im = ax.imshow(
-        data,
-        cmap=MATRIX_CMAP,
-        vmin=-scale,
-        vmax=scale,
-        interpolation='nearest'
-    )
-
-    ax.set_title(title, fontsize=13, pad=9)
-
-    ticks = (
-        np.arange(d)
-        if d <= 8
-        else np.arange(0, d, max(1, d//8))
-    )
-
-    ax.set_xticks(
-        ticks,
-        [labels[i] if show_x else '' for i in ticks]
-    )
-
-    ax.set_yticks(
-        ticks,
-        [labels[i] if show_y else '' for i in ticks]
-    )
-
-    ax.tick_params(length=0)
-
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    # Leave space for matrix brackets
-
-    ax.set_xlim(-0.92, d-0.08)
-    ax.set_ylim(d-0.5, -0.5)
-
-    # Draw left and right matrix brackets
-
-    for x, direction in [
-        (-0.74, 1),
-        (d-0.26, -1)
-    ]:
-
-        ax.plot(
-            [
-                x+direction*0.17,
-                x,
-                x,
-                x+direction*0.17
-            ],
-            [
-                -0.48,
-                -0.48,
-                d-0.52,
-                d-0.52
-            ],
-            color=FG,
-            lw=1.4,
-            solid_capstyle='butt',
-            clip_on=False
-        )
-
-    # Draw cell borders
-
-    for k in np.arange(0.5, d-0.5):
-
-        ax.plot(
-            [k, k],
-            [-0.5, d-0.5],
-            color=GRID,
-            lw=0.45,
-            alpha=0.6
-        )
-
-        ax.plot(
-            [-0.5, d-0.5],
-            [k, k],
-            color=GRID,
-            lw=0.45,
-            alpha=0.6
-        )
-
-    # Matrix element annotations
-
-    if d <= 8:
-
-        for i in range(d):
-            for j in range(d):
-
-                value = data[i, j]
-
-                if abs(value) < 1e-12:
-                    label = '0'
-
-                elif physical and i == j:
-                    label = f'{value:.7f}'
-
-                elif scale < 1e-3 or (physical and i != j):
-                    label = f'{value:.2g}'
-
-                else:
-                    label = f'{value:.3g}'
-
-                ax.text(
-                    j, i,
-                    label,
-                    ha='center',
-                    va='center',
-                    color=(
-                        BG if abs(value) > 0.78*scale
-                        else FG
-                    ),
-                    fontsize=7.2 if d <= 4 else 6.5
-                )
-
-    return im
-
-
-def _matrix_colorbar(fig, im, axes):
-
-    cb = fig.colorbar(
-        im,
-        ax=axes,
-        shrink=0.82,
-        pad=0.025
-    )
-
-    cb.outline.set_visible(False)
-    cb.ax.tick_params(colors=MUTED)
-    cb.set_label('Matrix element')
-
-
-def plot_density_matrix(
-    rho,
-    title='Density matrix',
-    deviation=False,
-    epsilon=None
-):
-
-    # Display physical and effective computational matrices
-
-    if epsilon is not None:
-
-        return plot_gate_evolution(
-            [('State', rho)],
-            title=title,
-            epsilon=epsilon
-        )
-
-    rho = np.asarray(rho)
-
-    if deviation:
-
-        d = rho.shape[0]
-        rho = rho - np.eye(d)/d
-
-    scale = np.max(np.abs(rho)) or 1.0
-
-    with plt.rc_context(STYLE):
-
-        fig, axes = plt.subplots(
-            1, 2,
-            figsize=(9.5, 4.8),
-            layout='constrained'
-        )
-
-        fig.suptitle(title, fontsize=17)
-
-        symbol = r'\Delta\rho' if deviation else r'\rho'
-
-        _matrix_panel(
-            axes[0],
-            rho.real,
-            scale,
-            rf'$\mathrm{{Re}}({symbol})$',
-            physical=not deviation
-        )
-
-        im = _matrix_panel(
-            axes[1],
-            rho.imag,
-            scale,
-            rf'$\mathrm{{Im}}({symbol})$'
-        )
-
-        _matrix_colorbar(fig, im, axes)
-
-    return fig, axes
-
-
-def plot_gate_evolution(
-    states,
-    title='Quantum gate evolution',
-    deviation=False,
-    epsilon=None
-):
-
-    states = [
-        (label, np.asarray(rho))
-        for label, rho in states
-    ]
-
-    count = len(states)
-
-    if epsilon is not None:
-
-        # rho_eff = Identity/d + (rho - Identity/d)/epsilon
-        # Diagnostic representation only, not a physical state.
-
-        effective = [
-            (
-                label,
-                np.eye(rho.shape[0])/rho.shape[0]
-                + (
-                    rho - np.eye(rho.shape[0])/rho.shape[0]
-                )/epsilon
-            )
-            for label, rho in states
-        ]
-
-        groups = [
-            (states, 'Physical', r'\rho'),
-            (effective, 'Rescaled', r'\rho_{\mathrm{eff}}')
-        ]
-
-    elif deviation:
-
-        deviations = [
-            (
-                label,
-                rho - np.eye(rho.shape[0])/rho.shape[0]
-            )
-            for label, rho in states
-        ]
-
-        groups = [
-            (deviations, 'Deviation', r'\Delta\rho')
-        ]
-
-    else:
-
-        groups = [
-            (states, 'Physical', r'\rho')
-        ]
-
-    with plt.rc_context(STYLE):
-
-        fig, axes = plt.subplots(
-            2*len(groups),
-            count,
-            squeeze=False,
-            figsize=(
-                max(6, 3.75*count+1),
-                5.8*len(groups)
-            ),
-            layout='constrained'
-        )
-
-        if epsilon is None:
-
-            fig.suptitle(title, fontsize=15)
-
-        else:
-
-            fig.suptitle(
-                f'{title}\n'
-                f'Fixed polarization: {epsilon:.3g}'
-                ' | Rescaled view is diagnostic only',
-                fontsize=15
-            )
-
-        for k, (group, name, symbol) in enumerate(groups):
-
-            # Shared scale within each representation
-
-            scale = max(
-                np.max(np.abs(rho))
-                for _, rho in group
-            ) or 1.0
-
-            for j, (label, rho) in enumerate(group):
-
-                if k == 0:
-                    heading = label
-
-                elif label == 'Thermal equilibrium':
-                    heading = 'TE: reference only'
-
-                else:
-                    heading = ''
-
-                _matrix_panel(
-                    axes[2*k, j],
-                    rho.real,
-                    scale,
-                    heading,
-                    show_y=True,
-                    show_x=False,
-                    physical=(name == 'Physical')
-                )
-
-                im = _matrix_panel(
-                    axes[2*k+1, j],
-                    rho.imag,
-                    scale,
-                    show_y=True,
-                    show_x=True
-                )
-
-            axes[2*k, 0].set_ylabel(
-                f'{name}\n$\\mathrm{{Re}}({symbol})$',
-                fontsize=11
-            )
-
-            axes[2*k+1, 0].set_ylabel(
-                f'{name}\n$\\mathrm{{Im}}({symbol})$',
-                fontsize=11
-            )
-
-            _matrix_colorbar(
-                fig,
-                im,
-                axes[2*k:2*k+2, :]
-            )
-
-    return fig, axes
-
-
-# FID visualization
-
-def _fid_panel(
-    ax,
-    times,
-    s,
-    title,
-    envelope=True
-):
-
-    _style_axes(
-        ax, title,
-        'Time (s)',
-        'Signal (a.u.)'
-    )
-
-    ax.plot(
-        times,
-        s.real,
-        color=BLUE,
-        lw=1.3,
-        label=r'$\mathrm{Re}\,s(t)$'
-    )
-
-    ax.plot(
-        times,
-        s.imag,
-        color=TEAL,
-        lw=1.3,
-        label=r'$\mathrm{Im}\,s(t)$'
-    )
-
-    if envelope:
-
-        ax.plot(
-            times,
-            np.abs(s),
-            color=MUTED,
-            lw=0.9,
-            ls='--',
-            alpha=0.75,
-            label=r'$|s(t)|$'
-        )
-
-        ax.plot(
-            times,
-            -np.abs(s),
-            color=MUTED,
-            lw=0.9,
-            ls='--',
-            alpha=0.75
-        )
-
-    ax.legend(
-        loc='best',
-        ncols=3 if envelope else 2,
-        fontsize=9
-    )
-
-    ax.margins(x=0)
-
-
-def plot_fid(
-    times,
-    fid_signal,
-    title='Free induction decay'
-):
-
-    with plt.rc_context(STYLE):
-
-        fig, ax = plt.subplots(
-            figsize=(8.8, 4.3),
-            layout='constrained'
-        )
-
-        _fid_panel(
-            ax,
-            np.asarray(times),
-            np.asarray(fid_signal),
-            title
-        )
-
-    return fig, ax
-
-
-# Spectrum visualization
-
-def _spectrum_panel(
-    ax,
-    frequencies,
-    spectrum_signal,
-    component,
-    ppm,
-    title,
-    xlim
-):
-
-    f = np.asarray(frequencies)
-    spec = np.asarray(spectrum_signal)
-
-    data, color = {
-        'real': (spec.real, TEAL),
-        'imag': (spec.imag, BLUE),
-        'magnitude': (np.abs(spec), YELLOW)
-    }[component]
-
-    order = np.argsort(f)
-    f, data = f[order], data[order]
-
-    _style_axes(
-        ax,
-        title,
-        'Chemical shift (ppm)' if ppm
-        else 'Frequency offset (Hz)',
-        'Intensity (a.u.)'
-    )
-
-    ax.plot(
-        f, data,
-        color=color,
-        lw=1.5
-    )
-
-    ax.fill_between(
-        f, 0, data,
-        color=color,
-        alpha=0.09,
-        linewidth=0
-    )
-
-    if xlim is not None:
-
-        lo, hi = sorted(xlim)
-        ax.set_xlim(lo, hi)
-
-        visible = data[(f >= lo) & (f <= hi)]
-
-        if visible.size:
-
-            low = min(0, visible.min())
-            high = max(0, visible.max())
-
-            pad = 0.07*(high-low) or 1e-12
-
-            ax.set_ylim(low-pad, high+pad)
-
-    else:
-
-        ax.margins(x=0)
-
-    if ppm:
-        ax.invert_xaxis()
-
-
-def plot_spectrum(
-    frequencies,
-    spectrum_signal,
-    component='real',
-    ppm=False,
-    title='NMR spectrum',
-    xlim=None
-):
-
-    with plt.rc_context(STYLE):
-
-        fig, ax = plt.subplots(
-            figsize=(8.8, 4.3),
-            layout='constrained'
-        )
-
-        _spectrum_panel(
-            ax,
-            frequencies,
-            spectrum_signal,
-            component,
-            ppm,
-            title,
-            xlim
-        )
-
-    return fig, ax
-
-
-# Combined spectroscopy visualization
-
-def plot_spectroscopy(
-    times,
-    fid_signal,
-    frequencies,
-    spectrum_signal,
-    ppm=False,
-    xlim=None,
-    fid_window=0.02,
-    title='NMR experiment'
-):
-
-    times = np.asarray(times)
-    s = np.asarray(fid_signal)
-
-    early = times <= fid_window
-
-    with plt.rc_context(STYLE):
-
-        fig = plt.figure(
-            figsize=(11, 7.2),
-            layout='constrained'
-        )
-
-        grid = fig.add_gridspec(
-            2, 2,
-            height_ratios=(1, 1.45)
-        )
-
-        ax_fid = fig.add_subplot(grid[0, 0])
-        ax_decay = fig.add_subplot(grid[0, 1])
-        ax_spec = fig.add_subplot(grid[1, :])
-
-        fig.suptitle(title, fontsize=17)
-
-        # Early FID oscillations
-
-        _fid_panel(
-            ax_fid,
-            times[early]*1000,
-            s[early],
-            'FID | early-time oscillations',
-            envelope=False
-        )
-
-        ax_fid.set_xlabel('Time (ms)')
-
-        # Full FID decay
-
-        _style_axes(
-            ax_decay,
-            'FID | full acquisition',
-            'Time (s)',
-            'Magnitude (a.u.)'
-        )
-
-        ax_decay.plot(
-            times,
-            np.abs(s),
-            color=YELLOW,
-            lw=1.2
-        )
-
-        ax_decay.margins(x=0)
-        ax_decay.set_ylim(bottom=0)
-
-        # Fourier transformed spectrum
-
-        _spectrum_panel(
-            ax_spec,
-            frequencies,
-            spectrum_signal,
-            'real',
-            ppm,
-            'Real component of spectrum',
-            xlim
-        )
-
-    return fig, (ax_fid, ax_decay, ax_spec)
+from scipy.signal import find_peaks
+
+from . import hamiltonian
+
+
+def _complex(values):
+    values = np.asarray(values, dtype=complex)
+    return {"re": values.real.tolist(), "im": values.imag.tolist()}
+
+
+def _event(event):
+    return {
+        "type": str(event["type"]),
+        "gate": str(event.get("gate", event["type"])),
+        **{key: float(event.get(key, 0)) for key in (
+            "start", "end", "duration", "amplitude", "phase", "carrier_offset"
+        )},
+        "hamiltonians": {key: _complex(value) for key, value in event.items()
+                         if key.startswith("H_") and value is not None},
+    }
+
+
+def _acquisition(readout, ss, ppm, carrier_offset, phase):
+    if readout is None:
+        return None
+    times, fid, frequencies, spectrum = map(np.asarray, readout)
+    if (times.ndim != 1 or fid.shape != times.shape or times.size < 2
+            or frequencies.ndim != 1 or spectrum.shape != frequencies.shape
+            or frequencies.size < 2):
+        raise ValueError("Expected readout=(times, fid, frequencies, spectrum), with matching 1D arrays.")
+    if not all(np.all(np.isfinite(x)) for x in (times, fid, frequencies, spectrum)):
+        raise ValueError("Readout contains non-finite samples.")
+    dwell = float(times[1] - times[0])
+    if dwell <= 0 or not np.allclose(np.diff(times), dwell, rtol=1e-6, atol=1e-12):
+        raise ValueError("The FID must be uniformly sampled in increasing time.")
+    sw = 1 / (2 * dwell)
+    f0 = float(ss.larmor_frequency)
+    hz = frequencies * f0 / 1e6 - carrier_offset if ppm else frequencies
+    order = np.argsort(hz)
+    hz, spectrum = hz[order], spectrum[order]
+    magnitude = np.abs(spectrum)
+    peak_max = float(magnitude.max())
+    peaks = []
+    if peak_max > 0:
+        indices, _ = find_peaks(magnitude, height=.05 * peak_max,
+                                prominence=.025 * peak_max)
+        if not len(indices):
+            indices = np.array([np.argmax(magnitude)])
+        peaks = sorted(sorted(indices.tolist(), key=lambda i: magnitude[i], reverse=True)[:24],
+                       key=lambda i: hz[i], reverse=f0 > 0)
+    # A conservative bound includes the maximum weak-coupling splitting.
+    outside = []
+    for i in range(ss.n):
+        width = sum(abs(ss.get_coupling(i, j)) / 2 for j in range(ss.n) if j != i)
+        if abs(ss.offset(i)/(2*np.pi) - carrier_offset) + width >= sw:
+            outside.append(str(i))
+    warning = ("Possible aliasing: expected transition range for spin(s) " + ", ".join(outside)
+               + " reaches outside the acquisition bandwidth. Adjust SW or carrier offset in Python.") if outside else ""
+    return dict(times=times.tolist(), fid=_complex(fid), hz=hz.tolist(),
+                spectrum=_complex(spectrum), peaks=peaks, sw=sw, dwell=dwell,
+                carrier_offset=float(carrier_offset), phase=float(phase),
+                fid_max=float(np.abs(fid).max()), spectrum_max=peak_max, alias_warning=warning)
+
+
+def _capture(sim, readout, ppm, carrier_offset, phase, rho):
+    ss = sim.spin_system
+    physical = np.asarray(sim.rho if rho is None else rho, dtype=complex)
+    if physical.shape != (ss.dim, ss.dim):
+        raise ValueError("State snapshot does not match the spin system dimension.")
+    identity = np.eye(ss.dim) / ss.dim
+    deviation = physical - identity
+    epsilon = getattr(sim, "epsilon", None)
+    effective = None
+    if epsilon is not None and np.isfinite(epsilon) and abs(epsilon) > 1e-15:
+        effective = identity + deviation / epsilon
+    elif epsilon is None and rho is None and hasattr(sim, "rho_eff"):
+        candidate = np.asarray(sim.rho_eff)
+        if np.all(np.isfinite(candidate)):
+            effective = candidate
+    states = dict(physical=_complex(physical), deviation=_complex(deviation),
+                  effective=None if effective is None else _complex(effective))
+    terms = {"H_lab": hamiltonian.laboratory(ss), "H_zeeman": hamiltonian.zeeman(ss),
+             "H_cs": hamiltonian.chemical_shift(ss), "H_J": hamiltonian.coupling(ss),
+             "H_internal": hamiltonian.internal(ss)}
+    branches = [{"name": "Main sequence", "events": [_event(e) for e in getattr(sim, "history", [])]}]
+    preparation = getattr(sim, "preparation_history", {}) or {}
+    for i, history in enumerate(preparation.get("experiments", [])):
+        branches.append({"name": f"Preparation experiment {i+1}", "events": [_event(e) for e in history]})
+    if preparation.get("basis_rotation"):
+        branches.append({"name": "Preparation basis rotation", "events": [_event(e) for e in preparation["basis_rotation"]]})
+    species = str(ss.nucleus_species)
+    system = dict(n=int(ss.n), species=species, B0=float(ss.B0),
+                  temperature=float(ss.temperature), larmor_frequency=float(ss.larmor_frequency),
+                  spins=[dict(species=species, shift=float(ss.chemical_shifts[i]),
+                              T1=float(ss.T1[i]), T2=float(ss.T2[i]),
+                              offset=float(ss.offset(i)/(2*np.pi))) for i in range(ss.n)],
+                  couplings=[[float(ss.get_coupling(i,j)) for j in range(ss.n)] for i in range(ss.n)])
+    return dict(states=states, epsilon=None if epsilon is None else float(epsilon),
+                purity=float(np.trace(physical @ physical).real), system=system, branches=branches,
+                hamiltonians={k: _complex(v) for k,v in terms.items()},
+                energy_levels=(np.linalg.eigvalsh(terms["H_internal"])/(2*np.pi)).tolist(),
+                acquisition=_acquisition(readout, ss, ppm, carrier_offset, phase))
+
+
+def dashboard(sim, readout=None, *, ppm=False, carrier_offset=0, phase=0,
+              rho=None, filename="nmr_workbench.html", open_browser=True):
+    """Capture an experiment as a self-contained HTML file and optionally open it.
+
+    Pass the same ppm, carrier_offset (Hz), and phase (radians) used by readout().
+    rho optionally selects a pre-readout state snapshot; otherwise use sim.rho.
+    The viewer never runs the experiment again or changes the simulator.
+    """
+    data = _capture(sim, readout, ppm, carrier_offset, phase, rho)
+    payload = json.dumps(data, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
+    template = Path(__file__).with_name("workbench.html").read_text(encoding="utf-8")
+    path = Path(filename).expanduser().resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(template.replace("__NMR_PAYLOAD__", payload, 1), encoding="utf-8")
+    if open_browser:
+        webbrowser.open(path.as_uri())
+    return path
