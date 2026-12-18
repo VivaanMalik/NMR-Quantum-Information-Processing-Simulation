@@ -34,7 +34,7 @@ GYROMAGNETIC_RATIOS = {
 MAGNETOGYRIC_RATIOS = GYROMAGNETIC_RATIOS
 
 class SpinSystem:
-    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300):
+    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad"):
         """
         __init__
             nucleus	            Common nuclear species	                    String
@@ -80,6 +80,9 @@ class SpinSystem:
         self.T1 = T1
         self.T2 = T2
         self.couplings = {}
+        if evolution_mode not in ("unitary", "exponential", "lindblad"):
+            raise ValueError("Unknown evolution mode")
+        self.evolution_mode = evolution_mode
     
     #props
     @property

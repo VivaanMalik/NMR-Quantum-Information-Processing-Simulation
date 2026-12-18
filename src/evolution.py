@@ -6,19 +6,16 @@ from . import operators
 from . import system
 
 def propagator(H, t):
-    # Time-independent unitary propagator: U(t) = exp(-iHt).
-    # H is expressed in angular frequency units (rad/s).
+    # U(t) = exp(-iHt).
     return expm(-1j* H * t)
 
 def apply_unitary(rho, U):
-    # Transforms the density matrix: rho' = U rho U†.
-    # Used for unitary transformations and reference-frame changes.
+    # rho' = U rho U†.
     return U @ rho @ U.conj().T
 
 def relaxation_operators(spin_system:system.SpinSystem):
-    # Constructs Lindblad collapse operators for independent-spin relaxation:
     # L+ = sqrt(R1*p0)*I+, L- = sqrt(R1*p1)*I-,
-    # L_phi = sqrt(2*R_phi)*Iz, where R_phi = R2 - R1/2.
+    # L_phi = sqrt(2*R_phi)*Iz, R_phi = R2 - R1/2.
     n = spin_system.n
     R1 = spin_system.R1
     R2 = spin_system.R2
@@ -46,9 +43,8 @@ def relaxation_operators(spin_system:system.SpinSystem):
     return L_plus + L_minus + L_phi
 
 def lindblad_rhs(rho, H, collapse_ops):
-    # Lindblad master equation:
+    # lindblad master equation
     # d(rho)/dt = -i[H,rho] + Σ_k (L_k rho L_k† - 1/2{L_k†L_k,rho}).
-    # Combines coherent Hamiltonian evolution with dissipative relaxation.
     drho = -1j * (H @ rho - rho @ H)
 
     for L in collapse_ops:
@@ -60,8 +56,6 @@ def lindblad_rhs(rho, H, collapse_ops):
     return drho
 
 def evolve_relaxation(rho, H, t, spin_system):
-    # Numerically integrates the Lindblad equation over [0,t].
-    # Returns the evolved density matrix using the adaptive DOP853 solver.
     if t == 0:
         return rho
 
@@ -85,3 +79,51 @@ def evolve_relaxation(rho, H, t, spin_system):
         raise RuntimeError(sol.message)
 
     return sol.y[:, -1].reshape(d, d)
+
+def exponential_relaxation(rho, t, spin_system):
+    n = spin_system.n
+    w = np.array([spin_system.resonance_angular_frequency(i) for i in range(n)])
+    p0 = expit(-spin_system.beta * system.HBAR * w)
+    e1 = np.exp(-spin_system.R1 * t)
+    e2 = np.exp(-spin_system.R2 * t)
+
+    rho = np.asarray(rho, dtype=complex).reshape((2,) * (2*n))
+    for i in range(n):
+        blocks = np.moveaxis(rho, (i, n+i), (0, 1))
+        out = blocks.copy()
+        total = blocks[0, 0] + blocks[1, 1]
+        out[0, 0] = e1[i]*blocks[0, 0] + (1-e1[i])*p0[i]*total
+        out[1, 1] = e1[i]*blocks[1, 1] + (1-e1[i])*(1-p0[i])*total
+        out[0, 1] *= e2[i]
+        out[1, 0] *= e2[i]
+        rho = np.moveaxis(out, (0, 1), (i, n+i))
+
+    return rho.reshape(spin_system.dim, spin_system.dim)
+
+def evolve(rho, H, t, spin_system):
+    # all modes have same H
+    mode = spin_system.evolution_mode
+    if t < 0:
+        raise ValueError("Negative evolution duration")
+    if mode not in ("unitary", "exponential", "lindblad"):
+        raise ValueError("Unknown evolution mode")
+    if t == 0:
+        return rho
+
+    if mode == "unitary":
+        return apply_unitary(rho, propagator(H, t))
+
+    if mode == "lindblad":
+        return evolve_relaxation(rho, H, t, spin_system)
+
+    # Strang splitting: coherent half-step, exact local relaxation, coherent half-step. 1ms for step
+    steps = max(1, int(np.ceil(t / 1e-3)))
+    dt = t / steps
+    U = propagator(H, dt/2)
+
+    for _ in range(steps):
+        rho = apply_unitary(rho, U)
+        rho = exponential_relaxation(rho, dt, spin_system)
+        rho = apply_unitary(rho, U)
+
+    return rho

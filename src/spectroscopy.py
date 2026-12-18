@@ -27,6 +27,13 @@ def fid(rho, spin_system:system.SpinSystem, dwell_time, time_domain_points, chan
     Hint = hamiltonian.internal(spin_system, carrier_offset, channel)
 
     out = np.zeros(time_domain_points, dtype=complex)
+    if spin_system.evolution_mode != "lindblad":
+        for i in range(time_domain_points):
+            out[i] = signal(rho, detection_op)
+            if i + 1 < time_domain_points:
+                rho = evolution.evolve(rho, Hint, dwell_time, spin_system)
+        return time_array, out
+    
     collapse_ops = evolution.relaxation_operators(spin_system)
 
     d = spin_system.dim
