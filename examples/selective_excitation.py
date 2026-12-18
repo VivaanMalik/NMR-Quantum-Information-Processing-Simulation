@@ -1,26 +1,14 @@
-"""Two resolved protons; excite each separately with a selective 90-degree pulse."""
+"""04 — Select one spin in a homonuclear system using a targeted gate."""
 import numpy as np
 import src as nmr
-from ._common import show
 
+ss = nmr.SpinSystem("H1", 9.4, [6.2, 8.2], 2, 0.6,
+                    evolution_mode="exponential")
+sim = nmr.Simulator(ss)
 
-def main():
-    ss = nmr.SpinSystem('H1', 9.4, [6.2, 8.2], 2, .6,
-                        evolution_mode='lindblad')
-    # Uncoupled spins isolate the selectivity of the pulse sequence.
-    for target in (0, 1):
-        sim = nmr.Simulator(ss)
-        sim.RY(np.pi/2, target)
-        readout = sim.readout(1000, 4096, 2, ppm=True)
+# Change target to 1 and rerun to excite the other chemical shift.
+sim.RY(np.pi / 2, target=0)
 
-        ppm, spec = readout[2:]
-        peaks = [np.max(np.abs(spec[np.abs(ppm-shift) < .15]))
-                 for shift in ss.chemical_shifts]
-        ratio = peaks[1-target] / peaks[target]
-        print(f'Spin {target}: unwanted/desired peak = {ratio:.4f}')
-        assert ratio < .1
-        show(f'selective_excitation_spin_{target}', sim, readout)
-
-
-if __name__ == '__main__':
-    main()
+# The circuit already created transverse magnetization. Do not excite again.
+sim.readout(1000, 2048, 2, ppm=True)
+nmr.visualization.dashboard(sim, filename="examples/results/selective_excitation.html")

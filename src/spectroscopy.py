@@ -80,3 +80,27 @@ def frequency_to_ppm(frequencies, spin_system, channel):
     # shifts (ppm), restoring the transmitter reference shift.
     i = spin_system.channel_spins(channel)[0]
     return (spin_system.reference_chemical_shift[i] + frequencies*1e6/spin_system.larmor_frequency[i])
+
+def transitions(rho, spin_system, channel, carrier_offset=0):
+    ss = spin_system
+    energies = np.diag(hamiltonian.internal(ss, carrier_offset, channel)).real
+    result = []
+    for k in ss.channel_spins(channel):
+        bit = 1 << (ss.n - 1 - int(k))
+        for a in range(ss.dim):
+            if a & bit:
+                continue
+            b = a | bit
+            amplitude = rho[b, a]
+            result.append({
+                "spin": int(k),
+                "a": format(a, f"0{ss.n}b"),
+                "b": format(b, f"0{ss.n}b"),
+                "hz": float(
+                    (energies[a] - energies[b]) / (2 * np.pi)
+                ),
+                "re": float(amplitude.real),
+                "im": float(amplitude.imag),
+            })
+
+    return result

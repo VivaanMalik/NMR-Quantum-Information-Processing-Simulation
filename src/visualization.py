@@ -111,40 +111,252 @@ def _event(e):
             'hamiltonians':{k:_complex(v) for k,v in e.items() if k.startswith('H_')}}
 
 
-def _acquisition(readout,ss,meta):
-    t,fid,f,spec = map(np.asarray,readout)
-    if t.ndim!=1 or t.shape!=fid.shape or f.ndim!=1 or f.shape!=spec.shape or len(t)<1 or len(f)<1:
-        raise ValueError('Invalid readout tuple')
-    if not all(np.all(np.isfinite(a)) for a in (t,fid,f,spec)):
-        raise ValueError('Nonfinite acquisition')
-    ch=meta.get('channel')
-    if ch is None and len(ss.channels)==1: ch=ss.channels[0]
-    if ch not in ss.channels: raise ValueError('Supply a channel for the readout')
-    i=ss.channel_spins(ch)[0]
-    f0=float(ss.larmor_frequency[i]); ref=float(ss.reference_chemical_shift[i]); fc=float(meta.get('carrier_offset',0))
-    hz=(f-ref)*f0/1e6-fc if meta.get('ppm',False) else f
-    ppm=ref+(hz+fc)*1e6/f0
-    dwell=float(t[1]-t[0]) if len(t)>1 else 1/(2*meta['spectral_width'])
-    mag=np.abs(spec); peakidx,_=find_peaks(mag,prominence=.025*mag.max()) if mag.max()>0 else ([],{})
-    peakidx=sorted(peakidx,key=lambda j:mag[j],reverse=True)[:24]
-    outside=[int(j) for j in ss.channel_spins(ch) if abs(ss.offset(j)/(2*np.pi)-fc)+sum(abs(ss.get_coupling(j,k))/2 for k in range(ss.n) if k!=j)>=1/(2*dwell)]
-    return dict(channel=str(ch),times=t.tolist(),fid=_complex(fid),hz=hz.tolist(),ppm=ppm.tolist(),spectrum=_complex(spec),
-                dwell=dwell,sw=1/(2*dwell),peaks=[dict(hz=float(hz[j]),ppm=float(ppm[j]),magnitude=float(mag[j])) for j in peakidx],
-                alias_warning='Possible aliasing on spins '+', '.join(map(str,outside)) if outside else '',meta={k:v for k,v in meta.items() if not k.endswith("runtime")})
+def _transition_groups(transitions, ss, meta, peaks, dwell, td, fft_points):
+    """Combine exactly coincident lines and conservatively match FFT maxima.
 
+    The complex coefficients are at t=0, not fitted FFT peak intensities.
+    The overlap flag is a resolution/linewidth heuristic, not a spectral fit.
+    """
+    if transitions is None:
+        return None
 
-def _readouts(sim,readout,ppm,carrier_offset,phase,channel):
-    if readout is None: return []
-    items=list(readout.items()) if isinstance(readout,dict) else [(channel,readout)]
-    result=[]
-    for ch,r in items:
-        candidates=[(i,m) for i,m in enumerate(sim.readout_history) if (ch is None or m['channel']==ch) and m['time_domain_points']==len(r[0]) and m['time_domain_points']*m['zero_fill']==len(r[2])]
-        if candidates:
-            idx,meta=candidates[-1]; meta=dict(meta,readout_index=idx)
-        else:
-            meta=dict(channel=ch,ppm=ppm,carrier_offset=carrier_offset,phase=phase)
-        result.append(_acquisition(r,sim.spin_system,meta))
+    phase = float(meta.get('phase', 0))
+    sw = 1 / (2 * dwell)
+    resolution = 1 / (td * dwell)
+    bin_width = 1 / (fft_points * dwell)
+    mode = meta.get('evolution_mode', ss.evolution_mode)
+    groups = []
+
+    # Exact degeneracies (to numerical precision) contribute coherently.
+    for tr in sorted(transitions, key=lambda x: x['hz']):
+        hz = tr['hz']
+        amplitude = complex(tr['re'], tr['im'])
+        linewidth = 0. if mode == 'unitary' else 1/(np.pi * ss.T2[tr['spin']])
+        if not groups or abs(hz - groups[-1]['hz']) > 1e-8:
+            groups.append(dict(hz=hz, members=[], amplitude=0j, linewidth=0.))
+        g = groups[-1]
+        g['members'].append(tr)
+        g['amplitude'] += amplitude
+        g['linewidth'] = max(g['linewidth'], float(linewidth))
+
+    alias_possible = any(not -sw <= g['hz'] < sw for g in groups)
+    for i,g in enumerate(groups):
+        outside = not -sw <= g['hz'] < sw
+        overlap = False
+        for j in (i-1, i+1):
+            if 0 <= j < len(groups):
+                other = groups[j]
+                if abs(other['hz'] - g['hz']) < max(
+                    resolution, g['linewidth'], other['linewidth']
+                ):
+                    overlap = True
+        g['outside'] = outside
+        g['overlap'] = overlap
+        g['candidate_indices'] = [] if outside or overlap or alias_possible else [
+            k for k,p in enumerate(peaks)
+            if abs(g['hz'] - p['hz']) <= max(resolution, bin_width, g['linewidth']/2)
+        ]
+
+    # Do not assign a single FFT maximum to multiple nominal lines.
+    claims = {}
+    for g in groups:
+        for k in g['candidate_indices']:
+            claims[k] = claims.get(k, 0) + 1
+
+    result = []
+    for g in groups:
+        amplitude = g['amplitude']
+        corrected = amplitude * np.exp(-1j * phase)
+        ids = g['candidate_indices']
+        candidate = peaks[ids[0]] if len(ids) == 1 and claims[ids[0]] == 1 else None
+        flags = []
+        if g['outside']:
+            flags.append('Outside bandwidth')
+        elif alias_possible:
+            flags.append('Aliasing possible')
+        if len(g['members']) > 1:
+            flags.append('Coincident transitions')
+        if g['overlap']:
+            flags.append('Potential overlap')
+        if abs(amplitude) <= 1e-14:
+            flags.append('No net initial coherence')
+        if candidate is None and not (g['outside'] or g['overlap'] or alias_possible):
+            flags.append('No unique FFT match')
+
+        result.append(dict(
+            hz=g['hz'], members=g['members'], re=float(amplitude.real),
+            im=float(amplitude.imag), magnitude=float(abs(amplitude)),
+            in_phase=float(corrected.real),
+            phase_deg=float(np.degrees(np.angle(corrected))) if abs(amplitude)>1e-14 else None,
+            candidate=candidate, status='; '.join(flags) or 'Candidate match',
+        ))
     return result
+
+
+def _acquisition(readout, ss, meta):
+    t, fid, f, spec = map(np.asarray, readout)
+    if (t.ndim != 1 or t.shape != fid.shape or f.ndim != 1 or
+            f.shape != spec.shape or len(t) < 1 or len(f) < 1):
+        raise ValueError('Invalid readout tuple')
+    if not all(np.all(np.isfinite(a)) for a in (t, fid, f, spec)):
+        raise ValueError('Nonfinite acquisition')
+    ch = meta.get('channel')
+    if ch is None and len(ss.channels) == 1:
+        ch = ss.channels[0]
+    if ch not in ss.channels:
+        raise ValueError('Supply a channel for the readout')
+    i = ss.channel_spins(ch)[0]
+    f0 = float(ss.larmor_frequency[i])
+    ref = float(ss.reference_chemical_shift[i])
+    fc = float(meta.get('carrier_offset', 0))
+    hz = (f-ref)*f0/1e6-fc if meta.get('ppm', False) else f
+    ppm = ref+(hz+fc)*1e6/f0
+    dwell = float(t[1]-t[0]) if len(t)>1 else 1/(2*meta['spectral_width'])
+    if dwell <= 0:
+        raise ValueError('Acquisition dwell time must be positive')
+
+    mag = np.abs(spec)
+    peakidx, _ = find_peaks(mag, prominence=.025*mag.max()) if (
+        np.max(np.abs(fid)) > 1e-14 and mag.max() > 0
+    ) else ([], {})
+    peakidx = sorted(peakidx, key=lambda j: mag[j], reverse=True)[:24]
+    peaks = [dict(hz=float(hz[j]), ppm=float(ppm[j]), magnitude=float(mag[j]),
+                  re=float(spec[j].real), im=float(spec[j].imag),
+                  phase_deg=float(np.degrees(np.angle(spec[j]))))
+             for j in peakidx]
+
+    outside = [int(j) for j in ss.channel_spins(ch)
+               if abs(ss.offset(j)/(2*np.pi)-fc)+sum(
+                   abs(ss.get_coupling(j,k))/2 for k in range(ss.n) if k!=j
+               ) >= 1/(2*dwell)]
+    groups = _transition_groups(meta.get('transitions'), ss, meta,
+                                peaks, dwell, len(t), len(f))
+    # The retained arrays and density matrix are not acquisition metadata
+    # for the browser. Export the interpreted coefficients instead.
+    public_meta = {k:v for k,v in meta.items()
+                   if not k.endswith('runtime')
+                   and k not in ('rho_at_acquisition', 'source_rho', 'readout_pulses', 'result', 'transitions')}
+    return dict(channel=str(ch), times=t.tolist(), fid=_complex(fid),
+                hz=hz.tolist(), ppm=ppm.tolist(), spectrum=_complex(spec),
+                dwell=dwell, sw=1/(2*dwell), peaks=peaks,
+                resolution=1/(len(t)*dwell), transitions=groups,
+                initial_signal=dict(re=float(fid[0].real), im=float(fid[0].imag)),
+                alias_warning='Possible aliasing on spins '+', '.join(map(str,outside)) if outside else '',
+                meta=public_meta)
+
+
+def _readouts(sim, readout, ppm, carrier_offset, phase, channel):
+    if readout is None:
+        # Latest recorded acquisition for each species; never invent data.
+        readout = {}
+        for m in sim.readout_history:
+            if m.get('result') is not None and (channel is None or m['channel']==channel):
+                readout[m['channel']] = m['result']
+    items = list(readout.items()) if isinstance(readout, dict) else [(channel, readout)]
+    result = []
+    for ch, r in items:
+        # Match the actual returned tuple (or its same four array objects),
+        # not merely the sample counts, which can repeat across experiments.
+        match = next(((i,m) for i,m in enumerate(sim.readout_history)
+                      if m.get('result') is r or (
+                          m.get('result') is not None and len(r)==4
+                          and all(x is y for x,y in zip(m['result'], r))
+                      )), None)
+        if match is not None:
+            idx, meta = match
+            if ch is not None and ch != meta['channel']:
+                raise ValueError('Readout dictionary channel does not match acquisition')
+            meta = dict(meta, readout_index=idx)
+        else:
+            # Externally supplied/copied arrays may still be plotted, but
+            # their acquisition state cannot be inferred from sim.rho.
+            meta = dict(channel=ch, ppm=ppm, carrier_offset=carrier_offset, phase=phase)
+        result.append(_acquisition(r, sim.spin_system, meta))
+    return result
+
+
+def _population_readout(sim, readouts, final, epsilon):
+    """Estimate logical populations from actual Z-readout FIDs, not rho's diagonal.
+
+    Uses a damped-line model. Not state tomography; spectator T1 exchange is
+    not included in this fit, so reject poorly fitting or unresolved data.
+    """
+    def unavailable(reason):
+        return dict(available=False, reason=reason)
+
+    ss = sim.spin_system
+    if abs(epsilon) < 1e-15:
+        return unavailable('Effective-state polarization is zero.')
+    if any(len(ss.channel_spins(ch)) != 1 for ch in ss.channels):
+        return unavailable('Full population extraction requires individual spin-selective readouts; a channel-wide pulse cannot isolate several spins of the same species.')
+    if len(readouts) != ss.n or {a['channel'] for a in readouts} != set(ss.channels):
+        return unavailable('Acquire all nuclear channels with excite=True.')
+    if any(not a['meta'].get('excite') for a in readouts):
+        return unavailable('Use excite=True to encode longitudinal populations in the NMR signal.')
+
+    equations, differences, residuals, fitted = [], [], [], []
+    for a in readouts:
+        idx = a['meta'].get('readout_index')
+        if idx is None:
+            return unavailable('The acquisition state is unknown.')
+        record = sim.readout_history[idx]
+        source = record.get('source_rho')
+        if source is None or not np.array_equal(source, final):
+            return unavailable('The acquisitions must all originate from the displayed circuit output.')
+        if record.get('epsilon') != epsilon:
+            return unavailable('The acquisitions use a different reference polarization.')
+
+        groups = a['transitions']
+        if groups is None or any(len(g['members']) != 1 for g in groups):
+            return unavailable('Coincident transitions cannot be assigned individually.')
+        spin = int(ss.channel_spins(a['channel'])[0])
+        freqs = np.array([g['hz'] for g in groups])
+        if np.any(freqs < -a['sw']) or np.any(freqs >= a['sw']):
+            return unavailable('Transitions lie outside the acquisition bandwidth.')
+
+        mode = a['meta'].get('evolution_mode', ss.evolution_mode)
+        r2 = 0 if mode == 'unitary' else 1/ss.T2[spin]
+        resolution = max(a['resolution'], r2/np.pi)
+        if len(freqs) > 1 and np.min(np.diff(freqs)) < resolution:
+            return unavailable('The transitions are not sufficiently resolved for population extraction.')
+
+        t = np.asarray(a['times'])
+        signal = np.asarray(a['fid']['re']) + 1j*np.asarray(a['fid']['im'])
+        # Fit the calibrated complex single-quantum line amplitudes to the FID.
+        design = np.exp(t[:,None] * (2j*np.pi*freqs[None,:] - r2))
+        coefficients, _, rank, singular = np.linalg.lstsq(design, signal, rcond=None)
+        if rank != len(freqs) or singular[-1] <= 0 or singular[0]/singular[-1] > 100:
+            return unavailable('The FID does not distinguish the transition amplitudes reliably.')
+        error = float(np.linalg.norm(design @ coefficients - signal) /
+                      max(np.linalg.norm(signal), 1e-12))
+        if error > .03:
+            return unavailable('The damped-line fit is inadequate for this data; spectator T1 dynamics may affect the readout.')
+        residuals.append(error)
+
+        for g, coefficient in zip(groups, coefficients):
+            tr = g['members'][0]
+            row = np.zeros(ss.dim)
+            row[int(tr['a'], 2)] = 1
+            row[int(tr['b'], 2)] = -1
+            delta = float(2*coefficient.real/epsilon)
+            equations.append(row)
+            differences.append(delta)
+            fitted.append((g, delta))
+
+    # Population differences constrain all edges of the computational-basis
+    # hypercube; the trace supplies the last (normalization) equation.
+    A = np.vstack([*equations, np.ones(ss.dim)])
+    y = np.array([*differences, 1.])
+    estimate, _, rank, _ = np.linalg.lstsq(A, y, rcond=None)
+    edge_error = float(np.max(np.abs(A @ estimate - y)))
+    if rank != ss.dim or edge_error > .05:
+        return unavailable('The measured population differences are not mutually consistent.')
+    # Do not clip or renormalize an unphysical reconstruction.
+    valid = bool(np.all(estimate >= -1e-8) and np.all(estimate <= 1+1e-8))
+    for g, delta in fitted:
+        g['population_difference_estimate'] = delta
+    return dict(available=True, populations=estimate.tolist(), valid=valid,
+                fit_error=max(residuals, default=0.), edge_error=edge_error)
 
 
 def _capture(sim,readout,ppm,carrier_offset,phase,rho,channel,shots,seed):
@@ -169,11 +381,19 @@ def _capture(sim,readout,ppm,carrier_offset,phase,rho,channel,shots,seed):
     prep=sim.preparation_history
     branches += [dict(name=f'Preparation experiment {i+1}',events=[_event(e) for e in b]) for i,b in enumerate(prep.get('experiments',[]))]
     if prep.get('basis_rotation'): branches.append(dict(name='Preparation basis rotation',events=[_event(e) for e in prep['basis_rotation']]))
+    readouts = _readouts(sim,readout,ppm,carrier_offset,phase,channel)
+    for a in readouts:
+        idx = a['meta'].get('readout_index')
+        if idx is not None:
+            pulses = sim.readout_history[idx].get('readout_pulses', [])
+            if pulses:
+                branches.append(dict(name=f"{a['channel']} readout",events=[_event(e) for e in pulses]))
+    measured = _population_readout(sim, readouts, final, eps)
     return dict(system=dict(n=n,dimension=ss.dim,B0=ss.B0,temperature=ss.temperature,channels=ss.channels,
                 spins=[dict(species=str(ss.nucleus_species[i]),shift=ss.chemical_shifts[i],T1=ss.T1[i],T2=ss.T2[i],offset=ss.offset(i)/(2*np.pi),reference=ss.reference_frequency[i]) for i in range(n)],
                 couplings=[[ss.get_coupling(i,j) for j in range(n)] for i in range(n)]),
         epsilon=eps,shots=shots,seed=seed,experiment=dict(evolution_mode=ss.evolution_mode,gate_count=len(sim.gate_history),physical_duration=sim.duration,pulse_count=sim.pulse_count,delay_count=sim.delay_count),initial=_snapshot(initial,eps,n,shots,seed),final=_snapshot(final,eps,n,shots,seed),
-        final_is_override=rho is not None,operations=ops,branches=branches,readouts=_readouts(sim,readout,ppm,carrier_offset,phase,channel),
+        final_is_override=rho is not None,operations=ops,branches=branches,readouts=readouts,population_readout=measured,
         hamiltonians={k:_complex(v) for k,v in terms.items()},energy_levels=(np.linalg.eigvalsh(terms['H_internal'])/(2*np.pi)).tolist(),
         final_accuracy=None if ideal_final is None else _compare(sim.rho,ideal_final,eps),
         consistent=consistent)
@@ -183,7 +403,8 @@ def dashboard(sim,readout=None,*,ppm=False,carrier_offset=0,phase=0,rho=None,cha
     """Render full readouts; shots are synthetic basis measurements, not NMR transients.
 
     The legacy benchmark keyword is accepted but ignored: no replay is performed.
-    Readout metadata uses the latest matching acquisition per channel/length.
+    Readout metadata is associated with the actual returned acquisition arrays.
+    If readout is omitted, the latest recorded acquisition for each channel is used.
     """
     if not isinstance(shots,(int,np.integer)) or isinstance(shots,bool) or shots < 1:
         raise ValueError('shots must be a positive integer')

@@ -2,6 +2,12 @@ import numpy as np
 from time import perf_counter
 from . import state, pulses, gates, spectroscopy, hamiltonian
 
+class INITIALIZATION_MODE:
+    THERMAL = "thermal"
+    PURE = "pure"
+    PSEUDO_PURE = "pps"
+    CUSTOM = "custom"
+
 class Simulator:
     def __init__(self, spin_system, initialization="thermal",
                  bitstring=None, rho=None, epsilon=None):
@@ -177,11 +183,14 @@ class Simulator:
         return np.diag(rho).real.copy()
 
     # nmr readout
-    def readout(self, spectral_width, time_domain_points, zero_fill, phase=0, carrier_offset=0, ppm=False, channel=None):
+    def readout(self, spectral_width, time_domain_points, zero_fill, phase=0, carrier_offset=0, ppm=False, channel=None, excite=False):
         ss = self.spin_system
         if channel is None:
-            if len(ss.channels) != 1:
-                raise ValueError("Specify a detection channel")
+            if len(ss.channels) > 1:
+                return {
+                    ch: self.readout(spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, ch, excite)
+                    for ch in ss.channels
+                }
 
             channel = ss.channels[0]
 
@@ -191,16 +200,28 @@ class Simulator:
         if not self.operation_history and not self.readout_history:
             self.initial_rho = self.rho.copy()
 
+        source_rho = self.rho.copy()
+        acquisition_rho = source_rho.copy()
+        readout_pulses = []
+
+        if excite:
+            acquisition_rho = pulses.rotation_pulse(acquisition_rho, ss, np.pi / 2, gates.HARD_AMPLITUDE, phase=np.pi / 2, channel=channel, history=readout_pulses)
+        transitions = spectroscopy.transitions(acquisition_rho, ss, channel, carrier_offset)
+
         t0 = perf_counter()
         dwell_time = 1 / (2 * spectral_width)
-        times, fid_signal = spectroscopy.fid(self.rho, ss, dwell_time, time_domain_points, channel, carrier_offset)
+
+        times, fid_signal = spectroscopy.fid(acquisition_rho, ss, dwell_time, time_domain_points, channel, carrier_offset)
         fid_runtime = perf_counter() - t0
+
         t1 = perf_counter()
         frequencies, spec = spectroscopy.spectrum(fid_signal, dwell_time, time_domain_points*zero_fill, phase)
         fft_runtime = perf_counter() - t1
 
         if ppm:
             frequencies = spectroscopy.frequency_to_ppm(frequencies + carrier_offset, ss, channel)
+
+        result = (times, fid_signal, frequencies, spec)
 
         self.readout_history.append({
             "channel": channel,
@@ -214,10 +235,17 @@ class Simulator:
             "fid_runtime": fid_runtime,
             "fft_runtime": fft_runtime,
             "runtime": perf_counter() - t0,
-            "operation_index": len(self.operation_history)
+            "operation_index": len(self.operation_history),
+            "transitions": transitions,
+            "result": result,
+            "source_rho": source_rho,
+            "rho_at_acquisition": acquisition_rho,
+            "epsilon": self.epsilon,
+            "excite": bool(excite),
+            "readout_pulses": readout_pulses,
         })
 
-        return times, fid_signal, frequencies, spec
+        return result
 
     @property
     def rho_eff(self):

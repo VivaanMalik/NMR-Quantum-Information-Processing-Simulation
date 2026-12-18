@@ -1,25 +1,17 @@
-"""Acquire independent proton and carbon spectra of a coupled H-C pair."""
-import numpy as np
+"""03 — Acquire H1 and C13 independently, using a single readout call."""
 import src as nmr
-from ._common import show, pair
 
+# Illustrative H-C pair, not a fitted experimental sample.
+ss = nmr.SpinSystem(["H1", "C13"], 9.4, [8.02, 79.19],
+                    T1=[9.9, 18.5], T2=[3.3, 0.3],
+                    evolution_mode="exponential")
+ss.add_coupling(0, 1, 215)
+sim = nmr.Simulator(ss)
 
-def main():
-    ss = pair('exponential', J=150)
-    sim = nmr.Simulator(ss)
-    sim.RY(np.pi/2, 0)
-    sim.RY(np.pi/2, 1)
+# Omit channel: acquire a 90-degree readout on each species separately.
+readouts = sim.readout(500, 2048, 2, ppm=True, excite=True)
+for channel, (times, fid, frequencies, spectrum) in readouts.items():
+    print(channel, "initial FID =", fid[0])
 
-    readout = {}
-    for channel in ss.channels:
-        r = sim.readout(500, 2048, 2, channel=channel)
-        f, mag = r[2], abs(r[3])
-        split = f[f>0][np.argmax(mag[f>0])] - f[f<0][np.argmax(mag[f<0])]
-        print(f'{channel}: J splitting = {split:.3f} Hz')
-        assert abs(split-150) < .5
-        readout[channel] = r
-    show('heteronuclear_spectroscopy', sim, readout)
-
-
-if __name__ == '__main__':
-    main()
+# Both spectra are included; each channel has its own frequency reference.
+nmr.visualization.dashboard(sim, filename="examples/results/heteronuclear_spectroscopy.html")

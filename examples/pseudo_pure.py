@@ -1,26 +1,20 @@
-"""Compare thermal and physically prepared pseudo-pure spectra."""
-import numpy as np
+"""09 — Compare thermal, direct PPS and temporally averaged PPS initialization."""
 import src as nmr
-from ._common import show, pair
 
+ss = nmr.SpinSystem(["H1", "C13"], 9.4, [8.02, 79.19], 9.9, 3.3,
+                    evolution_mode="unitary")
+ss.add_coupling(0, 1, 215)
 
-def main():
-    ss = pair('lindblad')
-    thermal = nmr.Simulator(ss)
-    pps = nmr.Simulator(ss)
-    pps.prepare('00')
+for mode in ("thermal", "pps", "temporal_averaging"):
+    sim = nmr.Simulator(ss, initialization="thermal" if mode == "temporal_averaging" else mode)
+    if mode == "temporal_averaging":
+        sim.prepare("00")
 
-    direct = nmr.Simulator(ss, 'pps', '00')
-    error = np.linalg.norm(pps.rho_eff - direct.rho_eff)
-    print('Effective PPS preparation error:', error)
-    assert error < .04 and len(pps.preparation_history['experiments']) == 3
+    print(mode, "effective diagonal:", sim.probabilities())
+    # Thermal effective diagonals need not be valid quantum probabilities.
+    print("Physical populations:", sim.probabilities(effective=False))
+    sim.readout(500, 1024, 2, excite=True)
+    nmr.visualization.dashboard(sim, filename=f"examples/results/init_{mode}.html")
 
-    for name, sim in [('thermal', thermal), ('pps', pps)]:
-        sim.RY(np.pi/2)
-        readout = {c: sim.readout(500, 2048, 2, ppm=True, channel=c)
-                   for c in ss.channels}
-        show('pseudo_pure_' + name, sim, readout)
-
-
-if __name__ == '__main__':
-    main()
+# Direct PPS is an idealized initialization; prepare() simulates the actual
+# temporal-averaging pulse sequences.

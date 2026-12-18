@@ -1,29 +1,20 @@
-"""Bell-state preparation from physical PPS with coherence decoding."""
+"""11 — Prepare a Bell state and compare computed and NMR-estimated populations."""
 import numpy as np
 import src as nmr
-from ._common import show, pair
 
+ss = nmr.SpinSystem(["H1", "C13"], 9.4, [8.02, 79.19], 9.9, 3.3,
+                    evolution_mode="unitary")
+ss.add_coupling(0, 1, 215)
+sim = nmr.Simulator(ss, initialization="pps", bitstring="00")
+sim.H(0)
+sim.CX(0, 1)
 
-def main():
-    sim = nmr.Simulator(pair('lindblad'))
-    sim.prepare('00')
-    sim.H(0)
-    sim.CX(0, 1)
-    psi = np.array([1, 0, 0, 1])/np.sqrt(2)
-    overlap = np.vdot(psi, sim.rho_eff@psi).real
-    print(f'Effective Bell-state overlap: {overlap:.6f} (not physical entanglement)')
-    assert overlap > .95
+ideal = np.array([1, 0, 0, 1]) / np.sqrt(2)
+print("Effective Bell overlap:", np.vdot(ideal, sim.rho_eff @ ideal).real)
+print("Computed probabilities:", sim.probabilities())
 
-    # Undo only the CX: |Phi+> -> |+0>, converting Bell coherence
-    # into observable proton single-quantum magnetization.
-    # The Bell state itself remains available in the operation history.
-    sim.CX(0, 1)
-    readout = sim.readout(500, 2048, 2, channel='H1')
-    signal = readout[1][0].real/sim.epsilon
-    print(f'Decoded FID / epsilon: {signal:.5f} (ideal 0.5)')
-    assert signal > .45
-    show('bell_state', sim, {'H1': readout})
+sim.readout(500, 1024, 2, excite=True)
+nmr.visualization.dashboard(sim, filename="examples/results/bell_state.html")
 
-
-if __name__ == '__main__':
-    main()
+# The spectra estimate populations, not the off-diagonal Bell coherence.
+# Inspect the effective density matrix to see that coherence in simulation.

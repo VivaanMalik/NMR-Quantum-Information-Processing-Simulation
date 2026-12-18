@@ -23,6 +23,11 @@ class NUCLEI_SPECIES:
     P31   = "P31"
     Cd113 = "Cd113"
 
+class EVOLUTION_MODE:
+    UNITARY = "unitary"
+    EXPONENTIAL = "exponential"
+    LINDBLAD = "lindblad"
+
 GYROMAGNETIC_RATIOS = {
     "H1":    2.67522e8,
     "C13":   6.72828e7,
@@ -31,7 +36,6 @@ GYROMAGNETIC_RATIOS = {
     "P31":   1.08291e8,
     "Cd113":-5.9609e7
 }
-MAGNETOGYRIC_RATIOS = GYROMAGNETIC_RATIOS
 
 class SpinSystem:
     def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad"):

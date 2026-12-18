@@ -1,32 +1,19 @@
-"""Single-qubit gates, controlled X and controlled Z with NMR detection."""
-import numpy as np
+"""10 — Run a small quantum circuit, then inspect its logical output and spectrum."""
 import src as nmr
-from ._common import show, pair, check_fidelity
 
+ss = nmr.SpinSystem(["H1", "C13"], 9.4, [0, 0], 10, 3,
+                    evolution_mode="unitary")
+ss.add_coupling(0, 1, 215)
+sim = nmr.Simulator(ss, initialization="pps", bitstring="00")
 
-def main():
-    ss = nmr.SpinSystem('H1', 9.4, [4.7], 2, .6, evolution_mode='lindblad')
-    sim = nmr.Simulator(ss, 'pure', '0')
-    sim.H(0)
-    sim.S(0)
-    check_fidelity(sim, np.array([1, 1j])/np.sqrt(2), .999)
-    # Already transverse: no additional readout pulse needed.
-    show('gates_single_qubit', sim, sim.readout(100, 1024, 2))
+# Ideal logical sequence: |00> -> |10> -> |11>.
+sim.X(0)
+sim.CX(0, 1)
+print("Effective density matrix:\n", sim.rho_eff)
+print("Computed probabilities [00, 01, 10, 11]:", sim.probabilities())
 
-    sim = nmr.Simulator(pair('lindblad'), 'pure', '10')
-    sim.CX(0, 1)
-    check_fidelity(sim, [0, 0, 0, 1], .98)
-    sim.RY(np.pi/2, 1)  # Convert target population to observable magnetization.
-    show('gates_controlled_x', sim, {'C13': sim.readout(500, 1024, 2, channel='C13')})
+# Readout does not append a logical gate or change the circuit output.
+sim.readout(500, 1024, 2, excite=True)
+nmr.visualization.dashboard(sim, filename="examples/results/quantum_gates.html")
 
-    sim.reset('pure', '00')
-    sim.H(0)
-    sim.H(1)
-    sim.CZ(0, 1)
-    check_fidelity(sim, np.array([1, 1, 1, -1])/2, .98)
-    # Conditional coherences yield an antiphase doublet, even if s(0) cancels.
-    show('gates_controlled_z', sim, {'C13': sim.readout(500, 1024, 2, channel='C13')})
-
-
-if __name__ == '__main__':
-    main()
+# Try replacing CX with CZ: the expected final basis state is then |10>.

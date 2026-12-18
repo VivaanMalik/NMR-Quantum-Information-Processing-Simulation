@@ -1,78 +1,37 @@
 # NMR Quantum Information Processing Simulation
 
-A physics-based Python simulator for liquid-state Nuclear Magnetic Resonance
-(NMR) and Quantum Information Processing (QIP). It models quantum logic gates
-as finite-duration radio-frequency (RF) pulses and scalar-coupling evolution,
-rather than applying ideal quantum gate matrices directly to the state.
+A physics-based simulator for liquid-state Nuclear Magnetic Resonance (NMR) and
+Quantum Information Processing (QIP), written in Python using NumPy and SciPy.
 
-The simulator is code-driven: define a spin system, prepare its density matrix,
-apply pulses or quantum gates, acquire a Free Induction Decay (FID), and inspect
-the results through an offline interactive workbench.
-
-## Features
-
-- **Spin systems:** configurable homonuclear and heteronuclear spin-1/2 nuclei,
-  chemical shifts, static magnetic field, temperature, scalar couplings, and
-  spin-dependent relaxation times.
-- **Initialization:** thermal equilibrium, pure states, direct pseudo-pure
-  states (PPS), physical temporal-averaging PPS preparation, and custom density
-  matrices.
-- **Quantum control:** RF pulse amplitude, duration, phase and carrier offset;
-  selective and nonselective rotations, free evolution, refocusing, and
-  physically implemented X, Y, Z, H, S, T, RX, RY, RZ, CX and CZ gates.
-- **Spin dynamics:** laboratory and rotating-frame Hamiltonians, with three
-  evolution modes: unitary (no relaxation), exponential relaxation via local
-  dissipative channels and Strang splitting, and Lindblad master-equation
-  integration.
-- **NMR spectroscopy:** complex FID acquisition, Fourier transformation,
-  zero-filling, receiver phase correction, frequency/ppm axes, and separate
-  acquisition channels for each nuclear species.
-- **State analysis and visualization:** physical, effective and deviation
-  density matrices; Bloch vectors, probabilities, purity and partial traces;
-  logical circuits, physical pulse timelines, recorded Hamiltonians,
-  state-specific fidelity comparisons, synthetic measurement shots, and
-  downloadable plots in a local browser dashboard.
-- **History and reproducibility:** operation, pulse, Hamiltonian and acquisition
-  records, and pulse-sequence export and replay.
-
-## Architecture
+Rather than applying ideal quantum gate matrices to the simulated state, the
+simulator constructs physical RF pulse sequences, scalar-coupling interactions
+and free-evolution delays. Quantum circuits can be inspected both as logical
+operations and as NMR experiments with complex FIDs and spectroscopic readout.
 
 [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/vivaanmalik/nmr-quantum-information-processing-simulation?utm_source=readme&utm_medium=badge)
 
-| Module | Responsibility |
-| --- | --- |
-| `system.py` | Spin-system parameters, nuclear species, resonance offsets, channels and couplings |
-| `operators.py` | Spin and Pauli operators, tensor products and operator embedding |
-| `hamiltonian.py` | Laboratory, rotating-frame, scalar-coupling and RF Hamiltonians |
-| `state.py` | Initialization, temporal averaging and density-matrix analysis |
-| `pulses.py` | Finite-duration rectangular RF pulses and free-evolution delays |
-| `gates.py` | Physical single- and two-qubit gate sequences and refocusing |
-| `evolution.py` | Unitary propagators, exponential and Lindblad relaxation |
-| `sequence.py` | Recording, exporting and loading physical pulse sequences |
-| `spectroscopy.py` | Detection operators, FID acquisition, FFT and ppm conversion |
-| `simulator.py` | Unified public interface and experiment history |
-| `visualization.py`, `workbench.html` | Export and display the offline results dashboard |
+**[Documentation](DOCUMENTATION.md) · [Tutorial](TUTORIAL.md)**
 
-### Simulation workflow
+## Features
 
-1. Define the spin system and calculate its resonance frequencies and
-   species-specific rotating reference frames.
-2. Construct the multi-spin operators and Hamiltonians.
-3. Initialize the physical density matrix.
-4. Apply RF pulses, delays or quantum gates, updating the density matrix using
-   the chosen evolution mode.
-5. Calculate state observables and optionally apply a spectroscopic readout pulse
-   or coherence-decoding sequence.
-6. Acquire the physical FID and transform it into an NMR spectrum.
-7. Inspect the state, pulse sequence, Hamiltonians, circuit and spectrum in the
-   workbench.
-
-The `Simulator` class coordinates these steps. The `show` helpers in the examples
-do not implement simulation physics.
+- Homonuclear and heteronuclear spin-1/2 systems with configurable chemical
+  shifts, static field, temperature, J-couplings and spin-dependent T1/T2.
+- Thermal, pure, pseudo-pure and custom density matrices; simulated temporal
+  averaging for physical pseudo-pure state preparation.
+- Selective and nonselective RF pulses, refocusing and physical RX, RY, RZ,
+  X, Y, Z, H, S, T, CX and CZ gate implementations.
+- Unitary, exponential and Lindblad evolution modes.
+- Independent nuclear-species FIDs and spectra, FFT, zero-filling, phase
+  correction and frequency/ppm axes.
+- Optional state-preserving readout pulses for estimating computational-basis
+  populations from resolved spectroscopic signals.
+- An offline interactive dashboard with logical circuits, pulse sequences,
+  effective and physical density matrices, Bloch vectors, state-specific
+  fidelity, synthetic shots, peak assignments and downloadable plots/data.
+- Pulse, gate, Hamiltonian and acquisition histories, with pulse-sequence
+  export and replay.
 
 ## Installation
-
-Clone the repository and run the following commands from its root:
 
 ```bash
 git clone https://github.com/VivaanMalik/NMR-Quantum-Information-Processing-Simulation.git
@@ -80,175 +39,233 @@ cd NMR-Quantum-Information-Processing-Simulation
 python -m pip install -r requirements.txt
 ```
 
-The current simulator and workbench require Python, NumPy, SciPy and a modern
-web browser. The offline dashboard does not require a server, Streamlit, or a
-separate JavaScript installation. Matplotlib is not required by the current
-example dashboard workflow.
+Use the same Python interpreter to install dependencies and run the scripts.
+The current simulation and dashboard require NumPy, SciPy and a modern web
+browser. No server or Streamlit application is needed.
 
-## Getting started
+## Quick start
 
-`main.py` is an editable starting point rather than a fixed quantum circuit.
-Its default experiment excites two coupled protons at thermal equilibrium and
-produces their J-split NMR spectrum.
+The supplied `main.py` is a starting point for an NMR experiment. Edit it to
+define your own spin system and circuit. The following creates a Bell state in
+an illustrative two-spin H1–C13 system, using the relaxation-free mode to
+focus on the quantum logic.
+
+```python
+import src as nmr
+
+ss = nmr.SpinSystem(
+    species=[nmr.NUCLEI_SPECIES.H1, nmr.NUCLEI_SPECIES.C13],
+    B0=9.4,
+    chemical_shifts=[8.02, 79.19],
+    T1=[9.9, 18.5],
+    T2=[3.3, 0.3],
+    evolution_mode=nmr.EVOLUTION_MODE.UNITARY,
+)
+ss.add_coupling(0, 1, 215)
+
+sim = nmr.Simulator(
+    ss, initialization=nmr.INITIALIZATION_MODE.PSEUDO_PURE, bitstring="00"
+)
+sim.H(0)
+sim.CX(0, 1)
+
+print(sim.rho_eff)
+print(sim.probabilities())
+
+sim.readout(
+    spectral_width=500,
+    time_domain_points=1024,
+    zero_fill=2,
+    ppm=True,
+    excite=True,
+)
+nmr.visualization.dashboard(sim, filename="results/bell.html")
+```
+
+Run from the repository root:
 
 ```bash
 python main.py
 ```
 
-```python
-import numpy as np
-import src as nmr
+### Public constants
 
-ss = nmr.SpinSystem(
-    species="H1",
-    B0=9.4,
-    chemical_shifts=[6.2, 7.1],
-    T1=2.0,
-    T2=1.0,
-    evolution_mode="exponential",
-)
-ss.add_coupling(0, 1, 7.0)
+The following constants are exported at the package level; their string
+equivalents also remain supported.
 
-sim = nmr.Simulator(ss, initialization="thermal")
-sim.RY(np.pi / 2)
+| Constant class | Available values |
+| --- | --- |
+| `nmr.NUCLEI_SPECIES` | `H1`, `C13`, `N15`, `F19`, `P31`, `Cd113` |
+| `nmr.EVOLUTION_MODE` | `UNITARY`, `EXPONENTIAL`, `LINDBLAD` |
+| `nmr.INITIALIZATION_MODE` | `THERMAL`, `PURE`, `PSEUDO_PURE`, `CUSTOM` |
 
-readout = sim.readout(
-    spectral_width=500,
-    time_domain_points=4096,
-    zero_fill=2,
-    ppm=True,
-)
-nmr.visualization.dashboard(sim, readout, filename="results/main.html")
-```
+### Readout and visualization
 
-Modify the system definition and the pulse/gate sequence in `main.py` to run
-your own experiment. Magnetic field is in tesla, shifts in ppm, relaxation
-times and pulse durations in seconds, RF amplitude, carrier offset and
-J-couplings in Hz, and rotation angles and phases in radians. Here
-`spectral_width` is the **half-width** in Hz; the acquisition dwell time is
-`1 / (2 * spectral_width)`.
+The readout defaults to all available nuclear channels. `excite=True` applies
+an independent 90° Y readout pulse on a copy of the circuit's output for each
+channel. It does not overwrite the final state or add a gate to the logical
+circuit. Without excitation, existing transverse coherence is acquired directly.
+Use excitation for computational-basis population readout; omit it when your
+pulse sequence already created the transverse signal you intend to detect.
 
-The dashboard is saved as a standalone HTML file and opens in the default
-browser. Use `open_browser=False` to save it without opening it. The acquisition
-itself does not overwrite the simulated density matrix.
-
-### Multiple nuclear species
-
-For mixed species, supply a species name for acquisition, and pass a dictionary
-of acquisitions to the dashboard:
+A single-channel acquisition returns `(times, fid, frequencies, spectrum)`.
+A multi-species acquisition with no explicit channel returns a dictionary of
+these tuples, keyed by species:
 
 ```python
-readout = {
-    channel: sim.readout(500, 2048, 2, ppm=True, channel=channel)
-    for channel in ss.channels
-}
-nmr.visualization.dashboard(sim, readout, filename="results/multichannel.html")
+readouts = sim.readout(500, 1024, 2, ppm=True, excite=True)
+for channel, (times, fid, frequencies, spectrum) in readouts.items():
+    print(channel, fid[0])
 ```
 
-## Examples
+The example above assumes a multi-species system. To acquire just one
+species, specify `channel="H1"` and unpack the returned tuple directly.
+The spectral width is the **half-width** in Hz: the dwell time is
+`1 / (2 * spectral_width)`. Make sure all relevant lines fit within the
+receiver bandwidth to avoid aliasing.
 
-The `examples/` directory contains 13 runnable experiments. Each includes
-physical NMR signal acquisition, an FFT spectrum and an interactive dashboard.
-Run them as Python modules from the repository root (not from inside
-`examples/`).
+The dashboard uses the latest recorded acquisition for each channel when no
+readout is explicitly passed. It writes a self-contained HTML file and opens
+it in your browser; use `open_browser=False` to save without opening.
 
-| Experiment | Module | Demonstration |
+The example uses idealized direct PPS initialization and no relaxation.
+All pulses still have finite duration. Choose `nmr.EVOLUTION_MODE.EXPONENTIAL`
+or `nmr.EVOLUTION_MODE.LINDBLAD` to include relaxation.
+
+## What does the output mean?
+
+| Output | Interpretation |
+| --- | --- |
+| Effective density matrix | Polarization-rescaled logical-state representation calculated inside the simulator |
+| Physical density matrix | The simulated ensemble density matrix, including its maximally mixed contribution |
+| Computed probabilities | Diagonal entries of a valid logical density matrix |
+| NMR population estimate | Estimated by fitting acquired complex FIDs, using modeled transition frequencies and the simulator reference polarization |
+| Synthetic shots | Random samples drawn from computed probabilities, not NMR measurements |
+| Spectrum | Complex Fourier transform of detected ensemble transverse magnetization |
+
+The Overview separates theoretical output (directly calculated from
+`sim.rho_eff`) from population estimates calculated from the readout signal.
+The latter fits signed complex FID amplitudes and solves population
+differences together with normalization. It uses the same polarization
+rescaling for thermal and pseudo-pure initialization. It does not perform
+an independent experimental calibration scan. If the effective diagonal
+contains negative or out-of-range values, the dashboard displays signed
+estimates rather than treating them as probabilities.
+
+For example, a single proton at thermal equilibrium has nearly equal
+physical populations, but its polarization-rescaled state is approximately
+the logical basis state |0⟩. In a multi-spin thermal state the rescaled
+matrix may instead be nonphysical; this is not an error in the underlying
+thermal density matrix.
+
+A resolved NMR line can encode a population difference after excitation.
+NMR detection does **not** directly return bitstrings; population readout
+cannot by itself distinguish a coherent Bell state from a mixture with the
+same basis populations. When no acquisition has been performed, the dashboard
+can still display the theoretical state and circuit, but it cannot infer an
+experimental outcome. See the
+[readout interpretation](DOCUMENTATION.md#spectroscopic-interpretation) for the
+mathematics and limitations.
+
+## Learn by example
+
+Run the examples from the repository root with `python -m examples.<module>`.
+Each is a small, self-contained experiment using the public API, and each
+produces at least one FID, spectrum and dashboard.
+
+| Order | Example | Learn |
 | --- | --- | --- |
-| Thermal equilibrium | [`thermal_equilibrium`](examples/thermal_equilibrium.py) | Equilibrium populations and 90° excitation |
-| Pseudo-pure states | [`pseudo_pure`](examples/pseudo_pure.py) | Thermal vs temporal-averaged PPS spectra |
-| Selective excitation | [`selective_excitation`](examples/selective_excitation.py) | Target individual resolved proton resonances |
-| Off-resonance excitation | [`off_resonance_excitation`](examples/off_resonance_excitation.py) | Carrier-offset effects on finite RF pulses |
-| Inversion recovery | [`inversion_recovery`](examples/inversion_recovery.py) | Signed FID intensity vs recovery delay (T1) |
-| Transverse relaxation | [`t2_relaxation`](examples/t2_relaxation.py) | FID decay and homogeneous linewidth (T2) |
-| Spin echo | [`spin_echo`](examples/spin_echo.py) | Refocusing of chemical-shift evolution |
-| J-coupling spectroscopy | [`j_spectroscopy`](examples/j_spectroscopy.py) | Resolved scalar-coupling doublets |
-| Heteronuclear spectroscopy | [`heteronuclear_spectroscopy`](examples/heteronuclear_spectroscopy.py) | Separate H1 and C13 spectra |
-| Quantum logic gates | [`quantum_gates`](examples/quantum_gates.py) | Single-qubit gates, CX and CZ with spectroscopic detection |
-| Bell state | [`bell_state`](examples/bell_state.py) | Physical PPS Bell preparation and coherence decoding |
-| GHZ state | [`ghz_state`](examples/ghz_state.py) | Three-qubit preparation and coherence decoding |
-| Quantum teleportation | [`coherent_teleportation`](examples/coherent_teleportation.py) | Coherent controlled corrections and receiver readout |
-
-For example:
+| 1 | [thermal_equilibrium](examples/thermal_equilibrium.py) | SpinSystem, initialization, first FID |
+| 2 | [j_spectroscopy](examples/j_spectroscopy.py) | Chemical shifts and J-splitting |
+| 3 | [heteronuclear_spectroscopy](examples/heteronuclear_spectroscopy.py) | All-channel acquisition |
+| 4 | [selective_excitation](examples/selective_excitation.py) | Targeting a spin within one channel |
+| 5 | [off_resonance_excitation](examples/off_resonance_excitation.py) | Raw RF pulse parameters |
+| 6 | [inversion_recovery](examples/inversion_recovery.py) | T1 evolution and delays |
+| 7 | [t2_relaxation](examples/t2_relaxation.py) | T2 and evolution-mode comparison |
+| 8 | [spin_echo](examples/spin_echo.py) | Chemical-shift refocusing |
+| 9 | [pseudo_pure](examples/pseudo_pure.py) | Initialization and temporal averaging |
+| 10 | [quantum_gates](examples/quantum_gates.py) | Gate-based circuits and logical output |
+| 11 | [bell_state](examples/bell_state.py) | Two-qubit circuits and population estimates |
+| 12 (optional) | [ghz_state](examples/ghz_state.py) | Three-spin quantum circuits |
+| 13 (optional) | [coherent_teleportation](examples/coherent_teleportation.py) | Reduced states and coherent teleportation |
 
 ```bash
-python -m examples.bell_state
+python -m examples.thermal_equilibrium
 python -m examples.heteronuclear_spectroscopy
-python -m examples.inversion_recovery
+python -m examples.bell_state
 ```
 
-Generated dashboards default to `examples/results/`. Relaxation sweeps also
-export CSV and SVG plots. To generate results without opening browser tabs
-(Linux/macOS):
+Example dashboards are saved under `examples/results/`. Experiments comparing
+several conditions produce separate dashboards. The
+[tutorial](TUTORIAL.md) explains what to change and what to look for.
 
-```bash
-NMR_NO_BROWSER=1 python -m examples.ghz_state
-```
+## Architecture
 
-Set `NMR_EXAMPLE_OUTPUT` to redirect experiment output.
+[![Architecture diagram of the simulator](https://gitdiagram.com/vivaanmalik/nmr-quantum-information-processing-simulation/diagram.png)](https://gitdiagram.com/vivaanmalik/nmr-quantum-information-processing-simulation?utm_source=readme&utm_medium=picture)
+
+| Module | Responsibility |
+| --- | --- |
+| `system.py` | Nuclear parameters, channels, resonance frequencies and couplings |
+| `operators.py` | Spin operators and tensor-product embedding |
+| `hamiltonian.py` | Static, rotating-frame and RF Hamiltonians |
+| `state.py` | Density matrices, state initialization and analysis |
+| `pulses.py`, `gates.py` | Physical pulse and gate sequences |
+| `evolution.py` | Coherent and dissipative density-matrix evolution |
+| `sequence.py` | Pulse and Hamiltonian recording, sequence serialization |
+| `spectroscopy.py` | Complex FID, FFT, ppm conversion and nominal transitions |
+| `simulator.py` | User-facing experiment API and recorded history |
+| `visualization.py`, `workbench.html` | Results, state comparisons and spectroscopic interpretation |
+
+The simulation proceeds from spin-system definition to state initialization,
+Hamiltonian construction, RF control and density-matrix evolution, followed by
+state inspection, independent readout acquisition and visualization.
 
 ## Scope and limitations
 
-This is a small-system, liquid-state NMR simulator, not a calibrated digital twin
-of a particular spectrometer.
-
-- **Spin model:** spin-1/2 nuclei only (H1, C13, N15, F19, P31 and Cd113); uses the
-  weak-coupling secular scalar interaction. Strong coupling, quadrupolar nuclei
-  and general dipolar interactions are not modeled. Users must choose
-  physically valid weak-coupling parameters.
-- **Control:** rectangular RF pulses and one channel per nuclear species.
-  Individual frequency-selective gates currently support at most two spins per
-  species; two spins with identical resonance offsets cannot be selectively
-  addressed by the implemented composite sequence. Controlled gates require
-  nonzero direct coupling. Finite pulse duration and residual couplings can
-  introduce gate errors.
-- **Relaxation:** independent-spin T1/T2 relaxation with no explicit B0/B1
-  inhomogeneity, diffusion, correlated relaxation or instrument noise.
-  The unitary mode omits relaxation entirely. The exponential mode approximates
-  simultaneous driven evolution and relaxation through splitting.
-- **Detection:** idealized ensemble transverse-magnetization detection.
-  Synthetic computational-basis shots are illustrative, not physical NMR
-  transients. Bell/GHZ spectra require coherence-to-magnetization conversion
-  and are not standalone entanglement witnesses.
-- **Initialization and interpretation:** the effective PPS density matrix is a
-  computational representation, not the physical thermal ensemble. Pure-state
-  initialization is a theoretical diagnostic. An effective matrix can become
-  nonphysical under some conditions and must not be interpreted as probabilities
-  or physical-state fidelity in those cases.
-- **Algorithms:** the teleportation example uses coherent corrections, not
-  mid-circuit projective measurements or classical feed-forward.
-- **Scalability:** dense density matrices have dimension
-  2^n × 2^n (4^n complex entries). Their storage, evolution, and recorded history
-  become expensive as the number of spins increases.
+- Weakly coupled spin-1/2 systems only; no strong-coupling, dipolar or
+  quadrupolar interaction models.
+- One RF/detection channel per species, not per spin. Frequency-selective
+  composite gates support at most two distinguishable spins per species;
+  controlled gates require direct nonzero J-coupling.
+- Rectangular pulses, independent-spin relaxation; no explicit B0/B1
+  inhomogeneity, correlated relaxation, diffusion or receiver noise.
+- Spectroscopic population extraction currently requires one spin per species,
+  calibrated excitation, all relevant channels and distinguishable transitions.
+  Relaxation, residual coherences and finite pulses can bias the estimate.
+  Unsupported readouts still display spectra and computed state information.
+- No complete experimental state tomography, mid-circuit projective
+  measurements or classical conditional operations. The teleportation example
+  uses coherent gate corrections.
+- Effective states need not remain positive semidefinite outside the ideal PPS
+  regime. Nonphysical effective matrices cannot define measurement probabilities.
+- Dense matrix storage grows as 4ⁿ complex entries; histories and temporal
+  averaging add further cost. Intended for small spin systems.
 
 ## Validation
 
-Run the repository's physics checks:
+If the repository includes the physics test suite, run:
 
 ```bash
 python test.py
 ```
 
-The current suite passed **16/16** test groups, and all **13/13** revised examples
-passed their numerical checks. The examples produced 25 full, finite, nonzero
-FID/spectrum pairs whose stored FFTs were independently verified.
+With the automatic multi-channel API, calling `readout()` without a channel
+on a heteronuclear system returns a dictionary instead of raising an error.
+Older tests expecting that error need to be updated to check the returned
+channel keys.
 
-| Representative diagnostic | Result |
-| --- | ---: |
-| Single-qubit example state fidelity | 99.998% |
-| CX example state fidelity | 99.629% |
-| CZ example state fidelity | 99.386% |
-| Bell effective PPS overlap | 98.849% |
-| GHZ example state fidelity | 97.960% |
-| Coherent teleportation receiver fidelity | 98.169% |
-| H1 and C13 J splitting (expected 150 Hz) | 149.902 Hz |
-| T2 linewidth (expected 0.5305 Hz) | 0.5328 Hz |
+The revised learning examples were run against the multichannel backend: all
+13 completed, generating 22 dashboards and 30 finite, nonzero FID/spectrum
+pairs. The stored spectra were checked against independent FFT calculations.
+In the tested unitary direct-PPS circuits, the Bell effective overlap was
+0.999921 and the coherent teleportation receiver overlap was 0.999383.
 
-These results refer to the supplied configurations; they are not universal
-gate/process fidelity guarantees or comparisons to experimental hardware.
-Interactive browser rendering was not retested during the example validation.
+Gate fidelities are configuration-dependent, state-specific simulator
+comparisons, not process fidelities or experimentally calibrated hardware
+performance. The example checks validated generated HTML data, not visual
+browser rendering.
 
 ## References
 
-- Cavanagh et al., *Protein NMR Spectroscopy: Principles and Practice*,
-  2nd Edition.
+- Cavanagh et al., *Protein NMR Spectroscopy: Principles and Practice*, 2nd ed.
 - Nielsen and Chuang, *Quantum Computation and Quantum Information*.
