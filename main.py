@@ -1,38 +1,32 @@
 import numpy as np
 import src as nmr
 
-# Two-spin homonuclear proton system
 ss = nmr.SpinSystem(
     species="H1",
     B0=9.4,
     chemical_shifts=[6.2, 7.1],
-    T1=2,
-    T2=0.6,
-    evolution_mode="lindblad"
+    T1=2.0,
+    T2=1.0,
+    evolution_mode="exponential"
 )
 
-ss.add_coupling(0, 1, 7)
+ss.add_coupling(0, 1, 7.0)
 
 sim = nmr.Simulator(ss)
 
-# Physical pseudo-pure state preparation
-sim.prepare("00")
+# Experiment
+sim.RY(np.pi / 2)
 
-# Bell state circuit
-sim.H(0)
-sim.CX(0, 1)
-
-# NMR acquisition
+# Acquisition
 readout = sim.readout(
-    spectral_width=1000,
-    time_domain_points=8192,
+    spectral_width=500,
+    time_domain_points=4096,
     zero_fill=2,
     ppm=True
 )
 
-# Full visualization with comparative benchmarking
+# Visualization
 nmr.visualization.dashboard(
-    sim,
-    readout,
-    benchmark=True
+    sim, readout,
+    filename="results/main.html"
 )
