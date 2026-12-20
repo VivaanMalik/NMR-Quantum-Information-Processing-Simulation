@@ -1,8 +1,5 @@
 import numpy as np
-from . import system
-from . import hamiltonian
-from . import gates
-from . import operators
+from . import system, hamiltonian, gates, operators, pulses, sequence
 from scipy.linalg import expm
 
 def pure_state(psi):
@@ -47,88 +44,6 @@ def bloch_vector(rho, i):
         [expectation(rho_i, operators.Z)]
     ]).real
 
-def temporal_cycle(n):
-    if n == 1:
-        return []
-    if n == 2:
-        return [(0, 1), (1, 0)]
-    limit = (1 << n) - 1
-    high = 1 << (n - 1)
-    # Find a feedback polynomial with maximum period
-    for mask in range(1, limit + 1, 2):
-        x = 1
-        for k in range(1, limit + 1):
-            x = ((x << 1) & limit) ^ (mask if x & high else 0)
-            if x == 1:
-                break
-        if k == limit and x == 1:
-            break
-    else:
-        raise RuntimeError("No full cycle found")
-    circuit = []
-    # Cyclic shift using SWAP decompositions
-    for i in range(n - 1):
-        circuit.extend([
-            (i, i + 1),
-            (i + 1, i),
-            (i, i + 1)
-        ])
-    # Feedback using CNOT gates
-    for i in range(n - 1):
-        if mask & (1 << (n - 1 - i)):
-            circuit.append((n - 1, i))
-
-    return circuit
-
-def prepare(rho, spin_system, bitstring=None, history=None):
-    # prepares an approximate two-qubit pseudo-pure state by temporal averaging.
-    # cyclically permutes |01>, |10>, |11> while ideally preserving |00>.
-    n = spin_system.n
-    experiments = 2**n - 1
-
-    if bitstring is None:
-        bitstring = "0" * n
-
-    histories = []
-    circuit = temporal_cycle(n) if n > 1 else []
-    rho_sum = np.zeros_like(rho, dtype=complex)
-
-
-    for k in range(experiments):
-
-        branch = rho.copy()
-        branch_history = [] if history is not None else None
-
-        # Use the shorter forward or inverse sequence
-        if k <= experiments // 2:
-            operations = circuit * k
-        else:
-            operations = circuit[::-1] * (experiments - k)
-
-        for control, target in operations:
-            branch = gates.CX(branch, spin_system, control, target, history=branch_history)
-
-        rho_sum += branch
-
-        if history is not None:
-            histories.append(branch_history)
-
-    # Temporal averaging
-    rho = rho_sum / experiments
-
-    # Convert to desired basis state
-    final_history = [] if history is not None else None
-
-    for i, bit in enumerate(bitstring):
-        if bit == "1":
-            rho = gates.X(rho, spin_system, i, history=final_history)
-
-    if history is not None:
-        history["experiments"] = histories
-        history["basis_rotation"] = final_history
-
-    return rho
-
 def expectation(rho, operator):
     # expectation value: <A> = Tr(rho*A) = Σ_ij rho_ij * A_ji.
     return np.sum(rho * operator.T)
@@ -150,10 +65,144 @@ def partial_trace(rho, keep):
         n -= 1
     return rho.reshape(2**n, 2**n)
 
-def polarization(rho):
+def transition_lines(spin_system):
+    ss = spin_system
+    lines = []
+    for i in range(ss.n):
+        mask = 1 << (ss.n-1-i)
+        for a in range(ss.dim):
+            if a & mask:
+                continue
+            b = a | mask
+            offset = sum(
+                ss.get_coupling(i, j) *
+                (0.5 if not a & (1 << (ss.n-1-j)) else -0.5)
+                for j in range(ss.n) if j != i
+            )
+            frequency = ss.resonance_frequency(i) + offset
+            lines.append((a, b, i, offset, frequency))
+    return lines
+
+def pps_error(rho, index):
+    d = rho.shape[0]
+    n = d.bit_length()-1
+
+    epsilon = polarization(rho, index)
+
+    if epsilon <= 0:
+        return np.inf
+
+    identity = maximally_mixed(n)
+    reference = pseudopure_state(n, index, epsilon)
+
+    return (
+        np.linalg.norm(rho-reference) /
+        np.linalg.norm(reference-identity)
+    )
+
+def polarization(rho, index=0):
     # epsilon = (d*rho(0,0) -1)/(d-1    )
     d = rho.shape[0]
-    return (d*rho[0, 0].real-1)/(d-1)
+    return (d*rho[index, index].real-1)/(d-1)
+
+def prepare(rhos, spin_system, positions, amplitudes, time, gradient_strength, gradient_duration, bitstring=None, tol=0.03, max_pulses=60, spatial_systems=None, history=None):
+    ss = spin_system
+
+    if spatial_systems is None:
+        spatial_systems = [ss]*len(rhos)
+    if len(spatial_systems) != len(rhos):
+        raise ValueError("Spatial ensemble size mismatch")
+
+    positions = np.asarray(positions)
+    rhos = np.asarray(rhos)
+    amplitudes = system.handle_scalar_parameter(amplitudes, ss.n)
+
+    if bitstring is None:
+        bitstring = "0"*ss.n
+    if len(bitstring) != ss.n or set(bitstring)-{"0", "1"}:
+        raise ValueError("Invalid target bitstring")
+
+    target = int(bitstring, 2)
+    # Preserve the initially most populated energy level
+    anchor = int(np.argmax(np.diag(rhos.mean(axis=0)).real))
+    lines = transition_lines(ss)
+    edges = []
+
+    # Determine individually addressable transitions
+    for a, b, i, offset, f in lines:
+        if anchor in (a, b):
+            continue
+        gap = min((abs(f-q[4]) / max(1, abs(ss.gamma[q[2]]/ss.gamma[i])) for q in lines if q[:3] != (a, b, i)), default=np.inf)
+        if gap > 1e-6:
+            amplitude = min(amplitudes[i], 0.05*gap)
+            edges.append((a, b, i, offset, amplitude))
+
+    # Check that all remaining energy levels can be connected
+    if pps_error(rhos.mean(axis=0), anchor) > tol:
+        seen = {next(a for a in range(ss.dim) if a != anchor)}
+        while True:
+            new = (seen | {b for a, b, *_ in edges if a in seen} | {a for a, b, *_ in edges if b in seen})
+            if new == seen:
+                break
+            seen = new
+
+        if len(seen) != ss.dim-1:
+            raise ValueError(
+                "Unresolved transitions: population equalization "
+                "graph is disconnected"
+            )
+
+    # Equalize the remaining populations
+    for k in range(max_pulses):
+        rho = rhos.mean(axis=0)
+        if pps_error(rho, anchor) <= tol:
+            break
+
+        populations = np.diag(rho).real
+        a, b, i, offset, amplitude = max(edges, key=lambda e: abs(populations[e[0]]-populations[e[1]]))
+        # Physical transition-selective 90-degree pulse
+        rhos = np.array([
+            pulses.rotation_pulse(r, local_ss, i, np.pi/2, amplitude, time, phase=0, carrier_offset=offset)
+            for r, local_ss in zip(rhos, spatial_systems)
+        ])
+
+        duration = 1/(4*amplitude)
+        sequence.record_operation(history, ss, spatial_systems, positions, "rf", time, duration, target=i, angle=np.pi/2, amplitude=amplitude, phase=0, carrier_offset=offset, source="prepare")
+        time += duration
+        sequence.record_state(history, "rf", time, rhos, source="prepare")
+
+        # Physical gradient with varying gradient moment
+        G = gradient_strength * (0.5 + 0.5*((k*np.sqrt(2)) % 1))
+        rhos = np.array([
+            pulses.gradient(r, local_ss, G, gradient_duration, z)
+            for r, local_ss, z in zip(rhos, spatial_systems, positions)
+        ])
+
+        sequence.record_operation(history, ss, spatial_systems, positions, "gradient", time, duration, strength=G, source="prepare")
+        time += gradient_duration
+        sequence.record_state(history, "gradient", time, rhos, source="prepare")
+
+
+    error = pps_error(rhos.mean(axis=0), anchor)
+    if error > tol:
+        raise RuntimeError(f"PPS not reached: relative error {error:.3%}")
+
+    for i in range(ss.n):
+        if (anchor ^ target) & (1 << (ss.n-1-i)):
+            trace_for = sequence.gate_trace(history, ss, spatial_systems, positions, source="prepare")
+            results = [
+                gates.X(r, local_ss, i, amplitudes, time, trace=trace_for(k))
+                for k, (r, local_ss) in enumerate(zip(rhos, spatial_systems))
+            ]
+            rhos = np.array([r for r, _ in results])
+            time = results[0][1]
+
+    # Verify the final prepared state
+    error = pps_error(rhos.mean(axis=0), target)
+    if error > tol:
+        raise RuntimeError(f"Final PPS error: {error:.3%}")
+
+    return rhos, time
 
 def effective_state(rho, epsilon):
     if abs(epsilon) < 1e-15:

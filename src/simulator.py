@@ -1,165 +1,200 @@
 import numpy as np
-from time import perf_counter
-from . import state, pulses, gates, spectroscopy, hamiltonian
+from copy import copy
+from . import system, state, pulses, gates, hamiltonian, spectroscopy, tomography, sequence
 
 class INITIALIZATION_MODE:
     THERMAL = "thermal"
-    PURE = "pure"
     PSEUDO_PURE = "pps"
-    CUSTOM = "custom"
 
 class Simulator:
-    def __init__(self, spin_system, initialization="thermal",
-                 bitstring=None, rho=None, epsilon=None):
+    def __init__(
+        self, spin_system, initialization="thermal", bitstring=None, *, gate_amplitude, sample_length=0.01, spatial_points=None,
+        gradient_strength=0.3, gradient_duration=0.002, field_inhomogeneity=0.0, rf_inhomogeneity=0.0, receiver_noise=0.0, seed=None,
+        history=None
+    ):
         self.spin_system = spin_system
-        self.reset(initialization, bitstring, rho, epsilon)
+        self.gate_amplitude = system.handle_scalar_parameter(gate_amplitude, spin_system.n).astype(float)
 
-    def reset(self, initialization="thermal", bitstring=None,
-              rho=None, epsilon=None):
-        ss = self.spin_system
+        self.gradient_strength = gradient_strength
+        self.gradient_duration = gradient_duration
 
-        if initialization == "thermal":
-            new_rho = state.thermal_state(ss)
-            reference = state.polarization(new_rho)
+        self.field_inhomogeneity = field_inhomogeneity
+        self.rf_inhomogeneity = rf_inhomogeneity
 
-        elif initialization in ("pure", "pps"):
-            if bitstring is None:
-                bitstring = "0" * ss.n
-            if len(bitstring) != ss.n or set(bitstring) - {"0", "1"}:
-                raise ValueError("Invalid basis bitstring")
-            index = int(bitstring, 2)
+        self.receiver_noise = receiver_noise
+        self.rng = np.random.default_rng(seed)
 
-            if initialization == "pure":
-                new_rho = state.basis_state(ss.n, index)
-                reference = 1.0
-            else:
-                reference = (state.polarization(state.thermal_state(ss))
-                             if epsilon is None else float(epsilon))
-                if not -1/(ss.dim-1) <= reference <= 1:
-                    raise ValueError("Unphysical PPS polarization")
-                new_rho = state.pseudopure_state(ss.n, index, reference)
+        if not 0 <= rf_inhomogeneity < 2:
+            raise ValueError("Invalid RF inhomogeneity")
 
-        elif initialization == "custom":
-            new_rho = np.asarray(rho, dtype=complex)
-            if new_rho.shape != (ss.dim, ss.dim):
-                raise ValueError("Density matrix dimension mismatch")
-            state.validate_state(new_rho)
-            reference = 1.0 if epsilon is None else float(epsilon)
+        if spatial_points is None:
+            phase_span = (abs(gradient_strength) * gradient_duration * sample_length * np.sum(np.abs(spin_system.gamma)))
+            spatial_points = max(101, int(np.ceil(phase_span / (np.pi/2))))
 
-        else:
+        if not np.isfinite(sample_length) or sample_length <= 0:
+            raise ValueError("Invalid sample length")
+        if spatial_points is not None:
+            if not isinstance(spatial_points, (int, np.integer)) or spatial_points <= 0:
+                raise ValueError("Invalid spatial point count")
+        if not np.isfinite(field_inhomogeneity) or field_inhomogeneity < 0:
+            raise ValueError("Invalid field inhomogeneity")
+        if not np.isfinite(receiver_noise) or receiver_noise < 0:
+            raise ValueError("Invalid receiver noise")
+
+        self.positions = ((np.arange(spatial_points) + 0.5)/spatial_points - 0.5) * sample_length
+        self.spatial_systems = []
+
+        for z in self.positions:
+            ss = copy(self.spin_system)
+            ss.field_offset += field_inhomogeneity * z/sample_length
+            ss.rf_scale *= 1 + rf_inhomogeneity * z/sample_length
+            self.spatial_systems.append(ss)
+
+        self.history = sequence.create_history(history)
+        self.reset(initialization, bitstring)
+
+    def reset(self, initialization="thermal", bitstring=None, rho=None, epsilon=None):
+        if initialization not in ("thermal", "pps"):
             raise ValueError("Unknown initialization mode")
 
-        if not np.isfinite(reference):
-            raise ValueError("Reference polarization must be finite")
-        self.rho = np.array(new_rho, dtype=complex, copy=True)
-        self.epsilon = reference
-        self.history = []
-        self.preparation_history = {}
-        self.operation_history = []
-        self.readout_history = []
-        self.preparation_runtime = 0.0
-        self.initial_rho = self.rho.copy()
+        self.rhos = np.array([state.thermal_state(ss) for ss in self.spatial_systems])
 
-    def prepare(self, bitstring=None):
-        if bitstring is not None and (
-            len(bitstring) != self.spin_system.n or set(bitstring) - {"0", "1"}
-        ):
+        self.time = 0.0
+        self.epsilon = None
+
+        sequence.clear(self.history)
+
+        if sequence.enabled(self.history, "state"):
+            sequence.record(self.history, "state", time=self.time, operation="thermal", rho=self.rho.copy())
+
+        if initialization == "pps":
+            self.prepare(bitstring)
+
+    def prepare(self, bitstring=None, tol=0.03, max_pulses=60):
+        if bitstring is None:
+            bitstring = "0"*self.spin_system.n # |0...0>
+        if len(bitstring) != self.spin_system.n or set(bitstring)-{"0", "1"}:
             raise ValueError("Invalid basis bitstring")
         self.reset()
-        t0 = perf_counter()
-        self.rho = state.prepare(
-            self.rho, self.spin_system, bitstring, self.preparation_history
+
+        prep_history = sequence.create_history({key: sequence.enabled(self.history, key) for key in sequence.HISTORY_TYPES})
+
+        self.rhos, self.time = state.prepare(
+            self.rhos,
+            self.spin_system,
+            self.positions,
+            self.gate_amplitude,
+            self.time,
+            self.gradient_strength,
+            self.gradient_duration,
+            bitstring=bitstring,
+            tol=tol,
+            max_pulses=max_pulses,
+            spatial_systems=self.spatial_systems,
+            history=prep_history
         )
-        self.preparation_runtime = perf_counter() - t0
-        self.initial_rho = self.rho.copy()
 
-    def _execute(self, name, operation, *args, kind="gate"):
-        if not self.operation_history and not self.readout_history:
-            self.initial_rho = self.rho.copy()
+        for key in sequence.HISTORY_TYPES:
+            if sequence.enabled(self.history, key):
+                self.history[key].extend(prep_history[key])
 
-        start = len(self.history)
-        physical_start = self.duration
-        t0 = perf_counter()
+        self.epsilon = state.polarization(self.rho, int(bitstring, 2))
 
-        try:
-            self.rho = operation(
-                self.rho, self.spin_system, *args, history=self.history
-            )
-        except Exception:
-            del self.history[start:]
-            raise
+    def apply_pulse(self, target, amplitude, duration, phase=0, carrier_offset=0):
+        self.rhos = np.array([
+            pulses.apply_pulse(rho, ss, target, amplitude, duration, self.time, phase, carrier_offset)
+            for rho, ss in zip(self.rhos, self.spatial_systems)
+        ])
+        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, amplitude=amplitude, phase=phase, carrier_offset=carrier_offset)
+        self.time += duration
+        sequence.record_state(self.history, "rf", self.time, self.rhos)
 
-        runtime = perf_counter() - t0
-        end = len(self.history)
-        events = self.history[start:end]
-        operation_id = len(self.operation_history)
-
-        for event in events:
-            event["gate"] = name
-            event["operation_id"] = operation_id
-
-        self.operation_history.append({
-            "id": operation_id,
-            "name": name,
-            "kind": kind,
-            "args": args,
-            "evolution_mode": self.spin_system.evolution_mode,
-            "runtime": runtime,
-            "start": physical_start,
-            "end": self.duration,
-            "duration": self.duration - physical_start,
-            "pulse_count": sum(e["type"] == "pulse" for e in events),
-            "delay_count": sum(e["type"] == "delay" for e in events),
-            "history_start": start,
-            "history_end": end,
-            "rho_after": self.rho.copy()
-        })
-
-    def apply_pulse(self, amplitude, duration, phase=0, carrier_offset=0, channel=None):
-        self._execute("Pulse", pulses.apply_pulse, amplitude, duration,
-                      phase, carrier_offset, channel, kind="pulse")
-
-    def rotation_pulse(self, angle, amplitude, phase=0, carrier_offset=0, channel=None):
-        self._execute("Rotation", pulses.rotation_pulse, angle, amplitude,
-                      phase, carrier_offset, channel, kind="pulse")
+    def rotation_pulse(self, target, angle, amplitude, phase=0, carrier_offset=0):
+        if angle == 0:
+            return
+        self.rhos = np.array([
+            pulses.rotation_pulse(rho, ss, target, angle, amplitude, self.time, phase, carrier_offset)
+            for rho, ss in zip(self.rhos, self.spatial_systems)
+        ])
+        duration = abs(angle)/(2*np.pi*amplitude)
+        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, amplitude=amplitude, phase=phase, carrier_offset=carrier_offset)
+        self.time += duration
+        sequence.record_state(self.history, "rf", self.time, self.rhos)
 
     def delay(self, duration):
-        self._execute("Delay", pulses.apply_delay, duration, kind="delay")
+        self.rhos = np.array([
+            pulses.apply_delay(rho, ss, duration)
+            for rho, ss in zip(self.rhos, self.spatial_systems)
+        ])
+        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "delay", self.time, duration)
+        self.time += duration
+        sequence.record_state(self.history, "delay", self.time, self.rhos)
+
+    def gradient(self, strength, duration):
+        self.rhos = np.array([
+            pulses.gradient(rho, ss, strength, duration, z)
+            for rho, ss, z in zip(self.rhos, self.spatial_systems, self.positions)
+        ])
+        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "gradient", self.time, duration, strength=strength)
+        self.time += duration
+        sequence.record_state(self.history, "gradient", self.time, self.rhos)
+
+    # GAtes
+    def _apply_gate(self, gate, *args):
+        start = self.time
+        pulse_start = (len(self.history["pulse"]) if sequence.enabled(self.history, "pulse") else None)
+
+        trace_for = sequence.gate_trace(self.history, self.spin_system, self.spatial_systems, self.positions)
+        if sequence.enabled(self.history, "pulse"):
+            def trace(operation, start, duration, rho, **data):
+                sequence.record_pulse(self.history, self.spin_system, operation, start, duration, **data)
+
+        results = [
+            gate(rho, ss, *args, self.gate_amplitude, self.time, trace=trace_for(k))
+            for k, (rho, ss) in enumerate(zip(self.rhos, self.spatial_systems))
+        ]
+        self.rhos = np.array([rho for rho, _ in results])
+        self.time = results[0][1]
+
+        if sequence.enabled(self.history, "gate"):
+            pulse_end = (len(self.history["pulse"]) if pulse_start is not None else None)
+            sequence.record(self.history, "gate", name=gate.__name__.upper(), args=args, start=start, end=self.time, duration=self.time - start, pulse_start=pulse_start, pulse_end=pulse_end)
+
+    # 1 qubit rotations
+    def RX(self, angle, target):
+        self._apply_gate(gates.Rx, angle, target)
+
+    def RY(self, angle, target):
+        self._apply_gate(gates.Ry, angle, target)
+
+    def RZ(self, angle, target):
+        self._apply_gate(gates.Rz, angle, target)
 
     # 1 qubit gates
-    def RX(self, angle, target=None):
-        self._execute("RX", gates.Rx, angle, target)
-
-    def RY(self, angle, target=None):
-        self._execute("RY", gates.Ry, angle, target)
-
-    def RZ(self, angle, target=None):
-        self._execute("RZ", gates.Rz, angle, target)
-
     def X(self, target):
-        self._execute("X", gates.X, target)
+        self._apply_gate(gates.X, target)
 
     def Y(self, target):
-        self._execute("Y", gates.Y, target)
+        self._apply_gate(gates.Y, target)
 
     def Z(self, target):
-        self._execute("Z", gates.Z, target)
+        self._apply_gate(gates.Z, target)
 
     def H(self, target):
-        self._execute("H", gates.H, target)
+        self._apply_gate(gates.H, target)
 
     def S(self, target):
-        self._execute("S", gates.S, target)
+        self._apply_gate(gates.S, target)
 
     def T(self, target):
-        self._execute("T", gates.T, target)
+        self._apply_gate(gates.T, target)
 
     # 2 qubit gates
     def CX(self, control, target):
-        self._execute("CX", gates.CX, control, target)
+        self._apply_gate(gates.CX, control, target)
 
     def CZ(self, control, target):
-        self._execute("CZ", gates.CZ, control, target)
+        self._apply_gate(gates.CZ, control, target)
 
     # state analysis
     def expectation(self, operator, effective=True):
@@ -182,73 +217,66 @@ class Simulator:
         rho = self.rho_eff if effective else self.rho
         return np.diag(rho).real.copy()
 
-    # nmr readout
-    def readout(self, spectral_width, time_domain_points, zero_fill, phase=0, carrier_offset=0, ppm=False, channel=None, excite=False):
+    def tomography(self, spectral_width, time_domain_points):
+        args = (self.spin_system, self.gate_amplitude, self.time, spectral_width, time_domain_points)
+
+        if self.field_inhomogeneity == 0 and self.rf_inhomogeneity == 0:
+            measurements = tomography.acquire(self.rho, *args)
+            matrix, reference, basis = tomography.measurement_matrix(*args)
+        else:
+            measurements = tomography.acquire_ensemble(self.rhos, self.spatial_systems, self.gate_amplitude, self.time, spectral_width, time_domain_points)
+            matrix, reference, basis = tomography.measurement_matrix(*args, spatial_systems=self.spatial_systems)
+        measurements = spectroscopy.add_receiver_noise(measurements, self.receiver_noise, self.rng)
+        return tomography.reconstruct(measurements, matrix, reference, basis)
+
+    # nmr observation & readout
+    def observation_block(self, channel=None, amplitude=gates.HARD_AMPLITUDE):
+        ss = self.spin_system
+        channels = ss.channels if channel is None else [channel]
+
+        if any(ch not in ss.channels for ch in channels):
+            raise ValueError("Unknown channel")
+
+        self.gradient(self.gradient_strength, self.gradient_duration)
+
+        for ch in channels:
+            target = ss.channel_spins(ch)[0]
+            self.rotation_pulse(target, np.pi/2, amplitude, phase=np.pi/2, carrier_offset=-ss.offset(target)/(2*np.pi))
+
+    def readout(self, spectral_width, time_domain_points, zero_fill=2, phase=0, carrier_offset=0, ppm=False, channel=None):
         ss = self.spin_system
         if channel is None:
             if len(ss.channels) > 1:
-                return {
-                    ch: self.readout(spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, ch, excite)
-                    for ch in ss.channels
-                }
-
+                return {ch: self.readout(spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, ch) for ch in ss.channels}
             channel = ss.channels[0]
-
         if channel not in ss.channels:
             raise ValueError(f"Unknown channel: {channel}")
         
-        if not self.operation_history and not self.readout_history:
-            self.initial_rho = self.rho.copy()
+        dwell_time = 1/(2*spectral_width)
+        signals = []
+        for rho, local_ss in zip(self.rhos, self.spatial_systems):
+            times, fid_signal = spectroscopy.fid(
+                rho, local_ss, dwell_time,
+                time_domain_points, channel, carrier_offset
+            )
+            signals.append(fid_signal)
 
-        source_rho = self.rho.copy()
-        acquisition_rho = source_rho.copy()
-        readout_pulses = []
-
-        if excite:
-            acquisition_rho = pulses.rotation_pulse(acquisition_rho, ss, np.pi / 2, gates.HARD_AMPLITUDE, phase=np.pi / 2, channel=channel, history=readout_pulses)
-        transitions = spectroscopy.transitions(acquisition_rho, ss, channel, carrier_offset)
-
-        t0 = perf_counter()
-        dwell_time = 1 / (2 * spectral_width)
-
-        times, fid_signal = spectroscopy.fid(acquisition_rho, ss, dwell_time, time_domain_points, channel, carrier_offset)
-        fid_runtime = perf_counter() - t0
-
-        t1 = perf_counter()
+        fid_signal = np.mean(signals, axis=0)
+        fid_signal = spectroscopy.add_receiver_noise(fid_signal, self.receiver_noise, self.rng)
         frequencies, spec = spectroscopy.spectrum(fid_signal, dwell_time, time_domain_points*zero_fill, phase)
-        fft_runtime = perf_counter() - t1
 
         if ppm:
-            frequencies = spectroscopy.frequency_to_ppm(frequencies + carrier_offset, ss, channel)
+            frequencies = spectroscopy.frequency_to_ppm(frequencies+carrier_offset, ss, channel)
+        return times, fid_signal, frequencies, spec
 
-        result = (times, fid_signal, frequencies, spec)
-
-        self.readout_history.append({
-            "channel": channel,
-            "spectral_width": spectral_width,
-            "time_domain_points": time_domain_points,
-            "zero_fill": zero_fill,
-            "phase": phase,
-            "carrier_offset": carrier_offset,
-            "ppm": ppm,
-            "evolution_mode": ss.evolution_mode,
-            "fid_runtime": fid_runtime,
-            "fft_runtime": fft_runtime,
-            "runtime": perf_counter() - t0,
-            "operation_index": len(self.operation_history),
-            "transitions": transitions,
-            "result": result,
-            "source_rho": source_rho,
-            "rho_at_acquisition": acquisition_rho,
-            "epsilon": self.epsilon,
-            "excite": bool(excite),
-            "readout_pulses": readout_pulses,
-        })
-
-        return result
+    @property
+    def rho(self):
+        return self.rhos.mean(axis=0)
 
     @property
     def rho_eff(self):
+        if self.epsilon is None:
+            raise ValueError("No PPS reference polarization established")
         return state.effective_state(self.rho, self.epsilon)
 
     # hamiltonians for inspection
@@ -272,96 +300,6 @@ class Simulator:
     def H_internal(self):
         return hamiltonian.internal(self.spin_system)
 
-    # history stuff
     @property
     def duration(self):
-        return self.history[-1]["end"] if self.history else 0
-
-    @property
-    def pulse_count(self):
-        return sum(event["type"] == "pulse" for event in self.history)
-
-    @property
-    def delay_count(self):
-        return sum(event["type"] == "delay" for event in self.history)
-
-    @property
-    def gate_history(self):
-        return [e for e in self.operation_history if e["kind"] == "gate"]
-
-    @property
-    def execution_runtime(self):
-        return sum(e["runtime"] for e in self.operation_history)
-
-    @property
-    def acquisition_runtime(self):
-        return sum(e["runtime"] for e in self.readout_history)
-
-    @property
-    def total_runtime(self):
-        return self.preparation_runtime + self.execution_runtime + self.acquisition_runtime
-
-    @property
-    def memory_usage(self):
-        # Retained NumPy array storage, not peak process memory.
-        seen = set()
-
-        def count(obj):
-            if id(obj) in seen:
-                return 0
-            seen.add(id(obj))
-
-            if isinstance(obj, np.ndarray):
-                return obj.nbytes
-            if isinstance(obj, dict):
-                return sum(count(v) for v in obj.values())
-            if isinstance(obj, (list, tuple)):
-                return sum(count(v) for v in obj)
-            return 0
-
-        return count(vars(self)) + count(vars(self.spin_system))
-
-    @property
-    def performance(self):
-        return {
-            "spins": self.spin_system.n,
-            "dimension": self.spin_system.dim,
-            "evolution_mode": self.spin_system.evolution_mode,
-            "gate_count": len(self.gate_history),
-            "pulse_count": self.pulse_count,
-            "delay_count": self.delay_count,
-            "physical_duration": self.duration,
-            "preparation_runtime": self.preparation_runtime,
-            "execution_runtime": self.execution_runtime,
-            "acquisition_runtime": self.acquisition_runtime,
-            "total_runtime": self.total_runtime,
-            "memory_bytes": self.memory_usage,
-            "purity": self.purity()
-        }
-
-    # history replay
-    def replay(self, history):
-        for event in list(history):
-
-            name = event.get("gate", event["type"])
-
-            if event["type"] == "pulse":
-                self._execute(
-                    name, pulses.apply_pulse,
-                    event["amplitude"],
-                    event["duration"],
-                    event["phase"],
-                    event["carrier_offset"],
-                    event.get("channel"),
-                    kind="replay"
-                )
-
-            elif event["type"] == "delay":
-                self._execute(
-                    name, pulses.apply_delay,
-                    event["duration"],
-                    kind="replay"
-                )
-
-            else:
-                raise ValueError("Unknown sequence operation")
+        return self.time

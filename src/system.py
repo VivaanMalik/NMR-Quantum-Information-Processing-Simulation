@@ -38,15 +38,16 @@ GYROMAGNETIC_RATIOS = {
 }
 
 class SpinSystem:
-    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad"):
+    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad", split_step=1e-3):
         """
         __init__
-            nucleus	            Common nuclear species	                    String
-            B0	                Static magnetic field	                    T
-            chemical_shifts	    Array of chemical shifts for each spin	    ppm
-            T1	                Scalar or array of relaxation times	        s
-            T2	                Scalar or array of relaxation times	        s
-            temperature	        System temperature	                        K
+            nucleus	            Common nuclear species	                    String      (str)
+            B0	                Static magnetic field	                    T           (float)
+            chemical_shifts	    Array of chemical shifts for each spin	    ppm         (float)
+            T1	                Scalar or array of relaxation times	        s           (float)
+            T2	                Scalar or array of relaxation times	        s           (float)
+            temperature	        System temperature	                        K           (float)
+            evolution_mode      unitary/exponential/lindblad                String      (str)
         """
 
         self.chemical_shifts = np.atleast_1d(np.asarray(chemical_shifts, dtype=float))
@@ -75,18 +76,26 @@ class SpinSystem:
             raise ValueError("T2 must be positive")
         if np.any(T2 > 2 * T1):
             raise ValueError("T2 cannot exceed 2*T1")
-        # checks [AI] -------
 
+        if not np.isfinite(split_step) or split_step <= 0:
+            raise ValueError("Invalid splitting timestep")
+
+        # checks [AI] -------
         self.gamma = np.array([GYROMAGNETIC_RATIOS[s] for s in self.nucleus_species])
         self.B0 = B0
         self.temperature = temperature
         self.I = 0.5 # nuclear spin quantum no.
         self.T1 = T1
         self.T2 = T2
+        self.field_offset = 0.0  # Local deviation from B0, in tesla
+        self.rf_scale = 1.0
         self.couplings = {}
         if evolution_mode not in ("unitary", "exponential", "lindblad"):
             raise ValueError("Unknown evolution mode")
         self.evolution_mode = evolution_mode
+        self.split_step = split_step
+        self.rf_amplitude_error = {ch: 0.0 for ch in self.channels}
+        self.rf_phase_error = {ch: 0.0 for ch in self.channels}
     
     #props
     @property
@@ -139,6 +148,9 @@ class SpinSystem:
 
     def resonance_frequency(self, i): # fi
         return self.resonance_angular_frequency(i)/(2*np.pi)
+
+    def field_angular_offset(self, i):
+        return (-self.gamma[i] * self.field_offset * (1 + self.chemical_shifts[i]*1e-6))
 
     @property
     def reference_chemical_shift(self):

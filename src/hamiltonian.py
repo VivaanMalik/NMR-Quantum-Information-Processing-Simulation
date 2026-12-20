@@ -6,19 +6,14 @@ from . import system
 # H = H_physical / hbar (rad/s).
 
 def zeeman(spin_system:system.SpinSystem):
-    # H_Z = Σ_i omega_i * Iz_i.
+    # H_Z = Σ_i omega_0i * Iz_i.
     n = spin_system.n
-    return sum(spin_system.resonance_angular_frequency(i) * operators.embed(operators.Iz, i, n) for i in range(n))
+    return sum(spin_system.larmor_angular_frequency[i] * operators.embed(operators.Iz, i, n) for i in range(n))
 
-def chemical_shift(spin_system, carrier_offset=0, channel=None):
-    # H_CS = Σ_i (Omega_i - 2*pi*carrier_offset) * Iz_i.
-    H = np.zeros((spin_system.dim, spin_system.dim), dtype=complex)
-    for i in range(spin_system.n):
-        offset = spin_system.offset(i)
-        if channel is None or spin_system.nucleus_species[i] == channel:
-            offset -= 2*np.pi*carrier_offset
-        H += offset * operators.embed(operators.Iz, i, spin_system.n)
-    return H
+def chemical_shift(spin_system):
+    # H_CS = Σ_i omega_0i * delta_i * 1e-6 * Iz_i.
+    n = spin_system.n
+    return sum(spin_system.larmor_angular_frequency[i] * spin_system.chemical_shifts[i] * 1e-6 * operators.embed(operators.Iz, i, n) for i in range(n) )
 
 def coupling(spin_system:system.SpinSystem):
     # H_J = 2*pi * Σ_(i<j) J_ij * Iz_i * Iz_j.
@@ -30,25 +25,32 @@ def coupling(spin_system:system.SpinSystem):
     return hamiltonian*2*np.pi
 
 def laboratory(spin_system:system.SpinSystem):
-    # H_lab = H_Z + H_J.
-    return zeeman(spin_system) + coupling(spin_system)
+    # H_lab = H_Z + H_CS + H_J.
+    return zeeman(spin_system) + chemical_shift(spin_system) + coupling(spin_system) + field_inhomogeneity(spin_system)
 
-def internal(spin_system, carrier_offset=0, channel=None):
-    # H_int = H_CS + H_J.
-    return chemical_shift(spin_system, carrier_offset, channel) + coupling(spin_system)
+def field_inhomogeneity(spin_system):
+    return sum(spin_system.field_angular_offset(i) * operators.embed(operators.Iz, i, spin_system.n) for i in range(spin_system.n))
 
-def rf(spin_system, amplitude, phase, channel=None):
-    # H_RF = omega_1 * Σ_i (Ix_i*cos(phi) + Iy_i*sin(phi)).
-    H = np.zeros((spin_system.dim, spin_system.dim), dtype=complex)
-    rf_op = operators.Ix*np.cos(phase) + operators.Iy*np.sin(phase)
-    indices = (range(spin_system.n) if channel is None else spin_system.channel_spins(channel))
+def internal(spin_system):
+    # H_int = Σ_i (omega_i - omega_ref_i) * Iz_i + H_J.
+    H_offset = sum(spin_system.offset(i) * operators.embed(operators.Iz, i, spin_system.n) for i in range(spin_system.n))
+    return H_offset + coupling(spin_system) + field_inhomogeneity(spin_system)
 
-    for i in indices:
-        w1 = -np.sign(spin_system.gamma[i])*2*np.pi*amplitude
-        H += w1 * operators.embed(rf_op, i, spin_system.n)
+def rf(spin_system, amplitude, phase, target):
+    channel = spin_system.nucleus_species[target]
+    amplitude *= (spin_system.rf_scale * (1 + spin_system.rf_amplitude_error[channel]))
+    phase += spin_system.rf_phase_error[channel]
+    rf_op = (np.cos(phase) * operators.Ix + np.sin(phase) * operators.Iy)
+    n = spin_system.n
+    return sum(2 * np.pi * amplitude * (spin_system.gamma[i]/spin_system.gamma[target]) * operators.embed(rf_op, i, n) for i in range(n))
 
-    return H
+def total(spin_system, amplitude, phase, target, carrier_omega):
+    # H_tot = Σ_i (omega_i - omega_carrier) * Iz_i + H_J + H_RF.
+    n = spin_system.n
+    H_offset = sum((spin_system.resonance_angular_frequency(i) - carrier_omega) * operators.embed(operators.Iz, i, n) for i in range(n))
 
-def total(spin_system, amplitude, phase, carrier_offset=0, channel=None):
-    # H_tot = H_CS + H_J + H_RF.
-    return internal(spin_system, carrier_offset, channel) + rf(spin_system, amplitude, phase, channel)
+    return H_offset + coupling(spin_system) + rf(spin_system, amplitude, phase, target) + field_inhomogeneity(spin_system)
+
+def gradient(spin_system, strength, position):
+    # H_G = -G*z * Σ_i gamma_i * Iz_i.
+    return -strength * position * sum(spin_system.gamma[i] * operators.embed(operators.Iz, i, spin_system.n) for i in range(spin_system.n))

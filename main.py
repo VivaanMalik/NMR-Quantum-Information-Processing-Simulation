@@ -9,27 +9,14 @@ ss = nmr.SpinSystem(
     T2=[3.3, 0.3],
     evolution_mode=nmr.EVOLUTION_MODE.LINDBLAD
 )
-
 ss.add_coupling(0, 1, 215)
 
-sim = nmr.Simulator(ss, nmr.INITIALIZATION_MODE.PSEUDO_PURE, "00")
+sim = nmr.Simulator(
+    ss,
+    gate_amplitude=50000,
+    history={nmr.HISTORY.PULSE: True, nmr.HISTORY.GATE:True}
+)
 
-# Experiment
-# sim.RY(np.pi / 2)
 sim.H(0)
-sim.CX(0, 1)
 
-# Acquisition
-readout = sim.readout(
-    spectral_width=500,
-    time_domain_points=1024,
-    zero_fill=2,
-    ppm=True,
-    excite=True
-)
-
-# Visualization
-nmr.visualization.dashboard(
-    sim, readout,
-    filename="results/main.html",
-)
+print(sim.history[nmr.HISTORY.GATE])

@@ -1,7 +1,6 @@
 import numpy as np
 from scipy.linalg import expm
 from scipy.special import expit
-from scipy.integrate import solve_ivp
 from . import operators
 from . import system
 
@@ -19,7 +18,7 @@ def relaxation_operators(spin_system:system.SpinSystem):
     n = spin_system.n
     R1 = spin_system.R1
     R2 = spin_system.R2
-    w = np.array([spin_system.resonance_angular_frequency(i) for i in range(n)])
+    w = np.array([spin_system.resonance_angular_frequency(i) + spin_system.field_angular_offset(i) for i in range(spin_system.n)])
     beta = spin_system.beta
 
     # boltzmann stats
@@ -42,47 +41,33 @@ def relaxation_operators(spin_system:system.SpinSystem):
 
     return L_plus + L_minus + L_phi
 
-def lindblad_rhs(rho, H, collapse_ops):
-    # lindblad master equation
-    # d(rho)/dt = -i[H,rho] + Σ_k (L_k rho L_k† - 1/2{L_k†L_k,rho}).
-    drho = -1j * (H @ rho - rho @ H)
-
-    for L in collapse_ops:
-        Ldag = L.conj().T
-        A = Ldag @ L
-
-        drho += L @ rho @ Ldag - 0.5 * (A @ rho + rho @ A)
-
-    return drho
-
 def evolve_relaxation(rho, H, t, spin_system):
-    if t == 0:
-        return rho
-
-    collapse_ops = relaxation_operators(spin_system)
     d = spin_system.dim
+    I = np.eye(d)
+    L = -1j * (np.kron(H, I) - np.kron(I, H.T))
+    source = np.zeros((d, d), dtype=complex)
 
-    def rhs(time, y):
-        return lindblad_rhs(y.reshape(d, d), H, collapse_ops).ravel()
+    for C in relaxation_operators(spin_system):
+        A = C.conj().T @ C
+        L += (np.kron(C, C.conj()) - 0.5 * np.kron(A, I) - 0.5 * np.kron(I, A.T))
+        source += C @ C.conj().T - A
 
-    sol = solve_ivp(
-        rhs,
-        (0, t),
-        rho.astype(complex).ravel(),
-        method="DOP853",
-        t_eval=[t],
-        rtol=1e-9,
-        atol=1e-12
-    )
+    reference = I/d
+    trace = np.trace(rho)
+    delta = rho - trace*reference
 
-    if not sol.success:
-        raise RuntimeError(sol.message)
+    L_aug = np.zeros((d*d + 1, d*d + 1), dtype=complex)
+    L_aug[:-1, :-1] = L
+    L_aug[:-1, -1] = (source/d).ravel()
 
-    return sol.y[:, -1].reshape(d, d)
+    vector = np.concatenate([delta.ravel(), [trace]])
+    result = expm(L_aug*t) @ vector
+
+    return (result[:-1].reshape(rho.shape) + trace*reference)
 
 def exponential_relaxation(rho, t, spin_system):
     n = spin_system.n
-    w = np.array([spin_system.resonance_angular_frequency(i) for i in range(n)])
+    w = np.array([spin_system.resonance_angular_frequency(i) + spin_system.field_angular_offset(i) for i in range(spin_system.n)])
     p0 = expit(-spin_system.beta * system.HBAR * w)
     e1 = np.exp(-spin_system.R1 * t)
     e2 = np.exp(-spin_system.R2 * t)
@@ -117,7 +102,7 @@ def evolve(rho, H, t, spin_system):
         return evolve_relaxation(rho, H, t, spin_system)
 
     # Strang splitting: coherent half-step, exact local relaxation, coherent half-step. 1ms for step
-    steps = max(1, int(np.ceil(t / 1e-3)))
+    steps = max(1, int(np.ceil(t / spin_system.split_step)))
     dt = t / steps
     U = propagator(H, dt/2)
 

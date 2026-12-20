@@ -1,47 +1,47 @@
 import numpy as np
-from . import hamiltonian, evolution, operators, sequence
+from . import hamiltonian, evolution, operators
 
-def apply_pulse(rho, spin_system, amplitude, duration, phase=0, carrier_offset=0, channel=None, history=None):
+# helper
+def frame_rotation(spin_system, angles):
+    H = sum(angles[i] * operators.embed(operators.Iz, i, spin_system.n) for i in range(spin_system.n))
+    return evolution.propagator(H, 1)
+
+def apply_pulse(rho, spin_system, target, amplitude, duration, start_time, phase=0, carrier_offset=0):
     # evolve rho under H_tot = H_CS + H_J + H_RF including relaxation
-    Htot = hamiltonian.total(spin_system, amplitude, phase, carrier_offset, channel)
-    rho = evolution.evolve(rho, Htot, duration, spin_system)
+    refs = spin_system.reference_angular_frequency
+    carrier_omega = (spin_system.resonance_angular_frequency(target) + 2 * np.pi * carrier_offset)
 
-    # Fz = Σ_i Iz_i.
-    indices = (range(spin_system.n) if channel is None else spin_system.channel_spins(channel))
-    Fz = sum(operators.embed(operators.Iz, i, spin_system.n) for i in indices)
+    # transmitter frame
+    angles = (refs - refs[target]) * start_time
+    V = frame_rotation(spin_system, angles)
+    rho = evolution.apply_unitary(rho, V)
 
-    # V = exp(-i * 2*pi * carrier_offset * duration * Fz).
-    theta = 2*np.pi*carrier_offset*duration
-    V = evolution.propagator(Fz, theta)
+    # rf evolution
+    H = hamiltonian.total(spin_system, amplitude, phase, target, carrier_omega)
+    rho = evolution.evolve(rho, H, duration, spin_system)
 
-    sequence.record(history, spin_system, duration, amplitude, phase, carrier_offset, channel=channel)
+    # back to reference frame
+    angles = -angles + (carrier_omega - refs) * duration
+    V = frame_rotation(spin_system, angles)
 
     return evolution.apply_unitary(rho, V)
 
-def apply_delay(rho, spin_system, duration, history=None):
+def apply_delay(rho, spin_system, duration):
     # evolvs rho under H_int = H_CS + H_J w/o RF irradiation
-    Hint = hamiltonian.internal(spin_system)
+    return evolution.evolve(rho, hamiltonian.internal(spin_system), duration, spin_system)
 
-    sequence.record(history, spin_system, duration, operation="delay")
-
-    return evolution.evolve(rho, Hint, duration, spin_system)
-
-
-def rotation_pulse(rho, spin_system, angle, amplitude, phase=0, carrier_offset=0, channel=None, history=None):
+def rotation_pulse(rho, spin_system, target, angle, amplitude, start_time, phase=0, carrier_offset=0):
     # t = |angle|/(2*pi*amplitude).
     # implement rotation thru physical RF irradiation
-    if angle == 0:
-        return rho
-
-    indices = (np.arange(spin_system.n) if channel is None else spin_system.channel_spins(channel))
-    signs = np.unique(np.sign(spin_system.gamma[indices]))
-
-    if len(signs) != 1:
-        raise ValueError("Specify a channel for mixed gamma signs")
-
-    duration = abs(angle)/(2*np.pi*amplitude)
-
-    if np.sign(angle)*signs[0] > 0:
+    if angle < 0:
         phase += np.pi
 
-    return apply_pulse(rho, spin_system, amplitude, duration, phase, carrier_offset, channel, history)
+    duration = abs(angle) / (2 * np.pi * amplitude)
+
+    return apply_pulse(rho, spin_system, target, amplitude, duration, start_time, phase, carrier_offset)
+
+def gradient(rho, spin_system, strength, duration, position):
+    H = hamiltonian.internal(spin_system)
+    H += hamiltonian.gradient(spin_system, strength, position)
+
+    return evolution.evolve(rho, H, duration, spin_system)

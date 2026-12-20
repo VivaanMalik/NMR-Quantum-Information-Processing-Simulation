@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.integrate import solve_ivp
 from . import system
 from . import operators
 from . import state
@@ -16,49 +15,16 @@ def signal(rho, detector):
     # Real and imaginary components represent transverse X and Y magnetization.
     return state.expectation(rho, detector)
 
-def fid(rho, spin_system:system.SpinSystem, dwell_time, time_domain_points, channel, carrier_offset=0):
-    # Simulates Free Induction Decay under H_int = H_CS + H_J.
-    # Samples s(t) = Tr(rho(t)*F+) at t_k = k*dwell_time.
-    # Includes longitudinal and transverse relaxation.
-
-    # Sampling interval: dwell_time = 1/(2*SW), where SW is the spectral half-width.
-    time_array = dwell_time * np.linspace(0, time_domain_points-1, time_domain_points)
-    detection_op = detection_operator(spin_system, channel)
-    Hint = hamiltonian.internal(spin_system, carrier_offset, channel)
-
+def fid(rho, spin_system, dwell_time, time_domain_points, channel, carrier_offset=0):
+    times = np.arange(time_domain_points)*dwell_time
+    detector = detection_operator(spin_system, channel)
+    H = hamiltonian.internal(spin_system)
     out = np.zeros(time_domain_points, dtype=complex)
-    if spin_system.evolution_mode != "lindblad":
-        for i in range(time_domain_points):
-            out[i] = signal(rho, detection_op)
-            if i + 1 < time_domain_points:
-                rho = evolution.evolve(rho, Hint, dwell_time, spin_system)
-        return time_array, out
-    
-    collapse_ops = evolution.relaxation_operators(spin_system)
-
-    d = spin_system.dim
-    def rhs(t, y):
-        return evolution.lindblad_rhs(
-            y.reshape(d, d), Hint, collapse_ops
-        ).ravel()
-
-    sol = solve_ivp(
-        rhs,
-        (0, time_domain_points*dwell_time),
-        rho.astype(complex).ravel(),
-        t_eval=time_array,
-        method="DOP853",
-        rtol=1e-9,
-        atol=1e-12
-    )
-
-    if not sol.success:
-        raise RuntimeError(sol.message)
-
-    for i in range(time_domain_points):
-        out[i] = signal(sol.y[:, i].reshape(d, d), detection_op)
-
-    return time_array, out
+    for k, t in enumerate(times):
+        out[k] = signal(rho, detector)*np.exp(-2j*np.pi*carrier_offset*t)
+        if k+1 < time_domain_points:
+            rho = evolution.evolve(rho, H, dwell_time, spin_system)
+    return times, out
 
 def spectrum(fid_signal, dwell_time, n_fft=None, phase=0):
     # Converts the time-domain FID into a frequency-domain NMR spectrum.
@@ -83,7 +49,7 @@ def frequency_to_ppm(frequencies, spin_system, channel):
 
 def transitions(rho, spin_system, channel, carrier_offset=0):
     ss = spin_system
-    energies = np.diag(hamiltonian.internal(ss, carrier_offset, channel)).real
+    energies = np.diag(hamiltonian.internal(ss)).real
     result = []
     for k in ss.channel_spins(channel):
         bit = 1 << (ss.n - 1 - int(k))
@@ -96,11 +62,15 @@ def transitions(rho, spin_system, channel, carrier_offset=0):
                 "spin": int(k),
                 "a": format(a, f"0{ss.n}b"),
                 "b": format(b, f"0{ss.n}b"),
-                "hz": float(
-                    (energies[a] - energies[b]) / (2 * np.pi)
-                ),
+                "hz": float((energies[a] - energies[b]) / (2*np.pi) - carrier_offset),
                 "re": float(amplitude.real),
                 "im": float(amplitude.imag),
             })
 
     return result
+
+def add_receiver_noise(fid_signal, noise_std, rng):
+    if noise_std == 0:
+        return fid_signal
+    noise = noise_std / np.sqrt(2) * (rng.standard_normal(fid_signal.shape) + 1j * rng.standard_normal(fid_signal.shape))
+    return fid_signal + noise

@@ -7,86 +7,54 @@ PIBY4 = PIBY2/2
 
 HARD_AMPLITUDE = 50000
 
-def rotate(rho, spin_system, angle, phase, target=None, history=None):
+def rotate(rho, spin_system, angle, phase, target, amplitudes, time, trace=None):
     if angle == 0:
-        return rho
-    if target is None:
-        for channel in spin_system.channels:
-            rho = pulses.rotation_pulse(rho, spin_system, angle, HARD_AMPLITUDE, phase, channel=channel, history=history)
-        return rho
+        return rho, time
 
-    channel = spin_system.nucleus_species[target]
-    indices = spin_system.channel_spins(channel)
+    amplitude = amplitudes[target]
+    duration = abs(angle)/(2*PI*amplitude)
 
-    def hard(rho, angle, phase, species=channel):
-        return pulses.rotation_pulse(rho, spin_system, angle, HARD_AMPLITUDE, phase, channel=species, history=history)
+    rho = pulses.rotation_pulse(rho, spin_system, target, angle, amplitude, time, phase)
 
-    if len(indices) == 1:
-        return hard(rho, angle, phase)
-    if len(indices) != 2:
-        raise NotImplementedError("Composite selectivity requires two spins per channel")
-    spectator = next(i for i in indices if i != target)
-    separation = abs(spin_system.offset(spectator) - spin_system.offset(target))
-    if separation == 0:
-        raise ValueError("Spins are not frequency distinguishable")
-    duration = PI / separation
-    correction = -spin_system.offset(target)*duration
-    other_channels = [s for s in spin_system.channels if s != channel]
-    for _ in range(2):
-        rho = hard(rho, angle/2, phase)
-        rho = pulses.apply_delay(rho, spin_system, duration/2, history=history)
-        for s in other_channels:
-            rho = hard(rho, PI, 0, s)
-        rho = pulses.apply_delay(rho, spin_system, duration/2, history=history)
-        for s in other_channels:
-            rho = hard(rho, -PI, 0, s)
-        rho = hard(rho, -PIBY2, 0)
-        rho = hard(rho, correction, PIBY2)
-        rho = hard(rho, PIBY2, 0)
-    return rho
+    if trace is not None:
+        trace("rf", time, duration, rho, target=target, angle=angle, amplitude=amplitude, phase=phase + PI if angle < 0 else phase, carrier_offset=0)
 
-def Rx(rho, spin_system, angle, target=None, history=None):
-    return rotate(rho, spin_system, angle, 0, target, history)
+    return rho, time + duration
 
-def Ry(rho, spin_system, angle, target=None, history=None):
-    return rotate(rho, spin_system, angle, PIBY2, target, history)
+def Rx(rho, spin_system, angle, target, amplitudes, time, trace=None):
+    return rotate(rho, spin_system, angle, 0, target, amplitudes, time, trace)
 
-def Rz(rho, spin_system, angle, target=None, history=None):
+def Ry(rho, spin_system, angle, target, amplitudes, time, trace=None):
+    return rotate(rho, spin_system, angle, PIBY2, target, amplitudes, time, trace)
+
+def Rz(rho, spin_system, angle, target, amplitudes, time, trace=None):
     if angle == 0:
-        return rho
-    if target is None:
-        rho = Rx(rho, spin_system, -PIBY2, history=history)
-        rho = Ry(rho, spin_system, angle, history=history)
-        return Rx(rho, spin_system, PIBY2, history=history)
-    channel = spin_system.nucleus_species[target]
-    rho = pulses.rotation_pulse(rho, spin_system, -PIBY2, HARD_AMPLITUDE, 0, channel=channel, history=history)
-    rho = Ry(rho, spin_system, angle, target, history)
-    return pulses.rotation_pulse(rho, spin_system, PIBY2, HARD_AMPLITUDE, 0, channel=channel, history=history)
+        return rho, time
 
-def X(rho, spin_system, target, history=None):
-    return Rx(rho, spin_system, PI, target, history)
+    rho, time = Rx(rho, spin_system, -PIBY2, target, amplitudes, time, trace)
+    rho, time = Ry(rho, spin_system, angle, target, amplitudes, time, trace)
+    return Rx(rho, spin_system, PIBY2, target, amplitudes, time, trace)
 
-def Y(rho, spin_system, target, history=None):
-    return Ry(rho, spin_system, PI, target, history)
+def X(rho, spin_system, target, amplitudes, time, trace=None):
+    return Rx(rho, spin_system, PI, target, amplitudes, time, trace)
 
-def Z(rho, spin_system, target, history=None):
-    return Rz(rho, spin_system, PI, target, history)
+def Y(rho, spin_system, target, amplitudes, time, trace=None):
+    return Ry(rho, spin_system, PI, target, amplitudes, time, trace)
 
-def H(rho, spin_system, target, history=None):
-    # Rx(pi) -> Ry(-pi/2)
-    rho = Rx(rho, spin_system, PI, target, history)
-    rho = Ry(rho, spin_system, -PIBY2, target, history)
-    return rho
+def Z(rho, spin_system, target, amplitudes, time, trace=None):
+    return Rz(rho, spin_system, PI, target, amplitudes, time, trace)
 
-def S(rho, spin_system, target, history=None):
-    #  Rz(pi/2)
-    return Rz(rho, spin_system, PIBY2, target, history)
+def H(rho, spin_system, target, amplitudes, time, trace=None):
+    rho, time = Rx(rho, spin_system, PI, target, amplitudes, time, trace)
+    return Ry(rho, spin_system, -PIBY2, target, amplitudes, time, trace)
 
-def T(rho, spin_system, target, history=None):
-    # Rz(pi/4)
-    return Rz(rho, spin_system, PIBY4, target, history)
+def S(rho, spin_system, target, amplitudes, time, trace=None):
+    return Rz(rho, spin_system, PIBY2, target, amplitudes, time, trace)
 
-def coupling_evolution(rho, spin_system, duration, control, target, history=None):
+def T(rho, spin_system, target, amplitudes, time, trace=None):
+    return Rz(rho, spin_system, PIBY4, target, amplitudes, time, trace)
+
+def coupling_evolution(rho, spin_system, duration, control, target, amplitudes, time, trace=None):
     n = spin_system.n
     groups = [1]*n
 
@@ -105,23 +73,21 @@ def coupling_evolution(rho, spin_system, duration, control, target, history=None
     ])
 
     current = np.ones(n, dtype=int)
+
     for k, row in enumerate([*signs, np.ones(n, dtype=int)]):
-        for channel in spin_system.channels:
-            indices = spin_system.channel_spins(channel)
-            flips = [i for i in indices if current[i] != row[i]]
-            if len(flips) == len(indices):
-                rho = pulses.rotation_pulse(rho, spin_system, PI, HARD_AMPLITUDE, 0, channel=channel, history=history)
-            else:
-                for i in flips:
-                    rho = Rx(rho, spin_system, PI, target=i, history=history)
+        for i in range(n):
+            if current[i] != row[i]:
+                rho, time = Rx(rho, spin_system, PI, i, amplitudes, time, trace)
+
         current = row.copy()
+
         if k < segments:
-            rho = pulses.apply_delay(rho, spin_system, dt, history=history)
+            rho = pulses.apply_delay(rho, spin_system, dt)
+            time += dt
 
-    return rho
+    return rho, time
 
-def CZ(rho, spin_system, control, target, history=None):
-
+def CZ(rho, spin_system, control, target, amplitudes, time, trace=None):
     J = spin_system.get_coupling(control, target)
 
     if J == 0:
@@ -130,16 +96,16 @@ def CZ(rho, spin_system, control, target, history=None):
     s = np.sign(J)
     duration = 1/(2*abs(J))
 
-    rho = coupling_evolution(rho, spin_system, duration, control, target, history)
-    rho = Rz(rho, spin_system, -s*PIBY2, control, history)
-    rho = Rz(rho, spin_system, -s*PIBY2, target, history)
+    rho, time = coupling_evolution(rho, spin_system, duration, control, target, amplitudes, time, trace)
+    rho, time = Rz(rho, spin_system, -s*PIBY2, control, amplitudes, time, trace)
+    rho, time = Rz(rho, spin_system, -s*PIBY2, target, amplitudes, time, trace)
 
-    return rho
+    return rho, time
 
-def CX(rho, spin_system, control, target, history=None):
-    # Ry(-pi/2, target) -> CZ(control, target) -> Ry(pi/2, target)
-    rho = Ry(rho, spin_system, -PIBY2, target, history=history)
-    rho = CZ(rho, spin_system, control, target, history=history)
-    rho = Ry(rho, spin_system, PIBY2, target, history=history)
 
-    return rho
+def CX(rho, spin_system, control, target, amplitudes, time, trace=None):
+    rho, time = Ry(rho, spin_system, -PIBY2, target, amplitudes, time, trace)
+    rho, time = CZ(rho, spin_system, control, target, amplitudes, time, trace)
+    rho, time = Ry(rho, spin_system, PIBY2, target, amplitudes, time, trace)
+
+    return rho, time
