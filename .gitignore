@@ -11,3 +11,5 @@ nmr_workbench.html
 results/
 examples/results/
 reports/
+*.npz
+validation_results.json

@@ -27,10 +27,6 @@ class Simulator:
         if not 0 <= rf_inhomogeneity < 2:
             raise ValueError("Invalid RF inhomogeneity")
 
-        if spatial_points is None:
-            phase_span = (abs(gradient_strength) * gradient_duration * sample_length * np.sum(np.abs(spin_system.gamma)))
-            spatial_points = max(101, int(np.ceil(phase_span / (np.pi/2))))
-
         if not np.isfinite(sample_length) or sample_length <= 0:
             raise ValueError("Invalid sample length")
         if spatial_points is not None:
@@ -40,6 +36,10 @@ class Simulator:
             raise ValueError("Invalid field inhomogeneity")
         if not np.isfinite(receiver_noise) or receiver_noise < 0:
             raise ValueError("Invalid receiver noise")
+        
+        if spatial_points is None:
+            phase_span = (abs(gradient_strength) * gradient_duration * sample_length * np.sum(np.abs(spin_system.gamma)))
+            spatial_points = max(101, int(np.ceil(phase_span / (np.pi/2))))
 
         self.positions = ((np.arange(spatial_points) + 0.5)/spatial_points - 0.5) * sample_length
         self.spatial_systems = []
@@ -117,7 +117,7 @@ class Simulator:
             for rho, ss in zip(self.rhos, self.spatial_systems)
         ])
         duration = abs(angle)/(2*np.pi*amplitude)
-        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, amplitude=amplitude, phase=phase, carrier_offset=carrier_offset)
+        sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, angle=angle, amplitude=amplitude, phase=phase + np.pi if angle < 0 else phase, carrier_offset=carrier_offset)
         self.time += duration
         sequence.record_state(self.history, "rf", self.time, self.rhos)
 
@@ -145,9 +145,6 @@ class Simulator:
         pulse_start = (len(self.history["pulse"]) if sequence.enabled(self.history, "pulse") else None)
 
         trace_for = sequence.gate_trace(self.history, self.spin_system, self.spatial_systems, self.positions)
-        if sequence.enabled(self.history, "pulse"):
-            def trace(operation, start, duration, rho, **data):
-                sequence.record_pulse(self.history, self.spin_system, operation, start, duration, **data)
 
         results = [
             gate(rho, ss, *args, self.gate_amplitude, self.time, trace=trace_for(k))

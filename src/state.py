@@ -178,7 +178,7 @@ def prepare(rhos, spin_system, positions, amplitudes, time, gradient_strength, g
             for r, local_ss, z in zip(rhos, spatial_systems, positions)
         ])
 
-        sequence.record_operation(history, ss, spatial_systems, positions, "gradient", time, duration, strength=G, source="prepare")
+        sequence.record_operation(history, ss, spatial_systems, positions, "gradient", time, gradient_duration, strength=G, source="prepare")
         time += gradient_duration
         sequence.record_state(history, "gradient", time, rhos, source="prepare")
 

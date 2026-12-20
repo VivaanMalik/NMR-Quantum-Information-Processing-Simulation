@@ -83,6 +83,8 @@ def coupling_evolution(rho, spin_system, duration, control, target, amplitudes, 
 
         if k < segments:
             rho = pulses.apply_delay(rho, spin_system, dt)
+            if trace is not None:
+                trace("delay", time, dt, rho)
             time += dt
 
     return rho, time

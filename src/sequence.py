@@ -5,7 +5,7 @@ class HISTORY:
     GATE = "gate"
     PULSE = "pulse"
     STATE = "state"
-    HAMILTONIAN  = "HAMILTONIAN"
+    HAMILTONIAN  = "hamiltonian"
 
 HISTORY_TYPES = (HISTORY.GATE, HISTORY.PULSE, HISTORY.STATE, HISTORY.HAMILTONIAN)
 

@@ -1,175 +1,570 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NMR / Workbench</title><style>
-:root{--bg:#f5f7fb;--paper:#ffffff;--ink:#17243a;--muted:#53647a;--line:#d9e2ee;--accent:#db405a;--blue:#2878df;--green:#07966e;--purple:#9254d6;--amber:#c57b09;--teal:#009baa;--red:#d93c62;--mono:'IBM Plex Mono','DejaVu Sans Mono',monospace;--body:'DM Sans','Trebuchet MS',sans-serif;--head:'Newsreader',Georgia,serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--body)}header{border-bottom:1px solid var(--line);padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:20px}.shell{max-width:1530px;margin:auto;padding:0 40px}.brand{font:28px var(--head);letter-spacing:-1px}.brand b{color:var(--accent);font-weight:400}.mono,.number,td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}.muted,small{color:var(--muted)}small,.mono{font-size:12px}.tag{border:1px solid var(--line);padding:4px 9px;border-radius:3px;font-size:12px}.nav{display:flex;gap:24px;overflow:auto;border-bottom:1px solid var(--line)}button,select,input{font:inherit;color:inherit}button,select{border:1px solid var(--line);padding:7px 11px;background:var(--paper);border-radius:3px;cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible{outline:2px solid var(--blue)}.nav button{white-space:nowrap;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;padding:15px 0 12px;color:var(--muted)}.nav button.active{color:var(--ink);border-bottom-color:var(--accent);font-weight:bold}main{padding:28px 0 45px}h1,h2,h3,p{margin:0}h1{font:42px/1.1 var(--head);letter-spacing:-1.4px}h2{font:25px var(--head);letter-spacing:-.4px}h3{font-size:14px;margin:0 0 9px}p{margin:8px 0}.heading{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:22px}.kicker{color:var(--accent);font:11px var(--mono);letter-spacing:1px;text-transform:uppercase}.section{border-top:1px solid var(--line);padding:19px 0;margin-top:18px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border-block:1px solid var(--line);background:#eaf1fb}.metric{padding:17px 15px;border-right:1px solid var(--line)}.metric:last-child{border:0}.metric .number{font-size:22px;line-height:1.3;overflow-wrap:anywhere}.metric small{display:block}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.panel{min-width:0}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:9px 0}.toolbar label{color:var(--muted);font-size:12px}.scroll{overflow:auto}.table-scroll{overflow:auto;max-height:500px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{font-weight:normal;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:#eaf1fb;position:sticky;top:0}tr[data-click]{cursor:pointer}tr[data-click]:hover,tr.selected{background:#e5edff}.note{font-size:12px;color:var(--muted);margin:9px 0}.warning{color:var(--accent)}.empty{border-block:1px solid var(--line);padding:35px;text-align:center;color:var(--muted)}svg{display:block;max-width:100%;font-family:var(--mono);font-size:11px}svg text{fill:var(--muted)}.plot{width:100%;height:270px;background:var(--paper);border:1px solid var(--line);display:block;touch-action:none;cursor:grab}.matrix{display:grid;gap:2px;max-width:100%;overflow:auto;padding:8px 0;justify-content:start}.cell{display:flex;align-items:center;justify-content:center;font:10px var(--mono);border-radius:1px;min-width:0;overflow:hidden}.legend{display:flex;gap:13px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}.circuit{overflow-x:auto;background:var(--paper);border-block:1px solid var(--line);padding:12px 0}.circuit svg{max-width:none}.gate{cursor:pointer}.gate:focus{outline:none}.gate:focus rect,.gate:hover rect{stroke:var(--ink);stroke-width:2}.barrow{display:grid;grid-template-columns:110px minmax(30px,1fr) 100px;gap:10px;align-items:center;margin:7px 0;font-size:12px}.track{height:12px;background:#e3eaf6;position:relative}.fill{height:100%;background:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.selected-gate{border-left:3px solid var(--accent);padding-left:15px}.sphere{width:100%;max-width:180px}.foot{border-top:1px solid var(--line);padding:16px 0 24px;font-size:11px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:850px){.shell{padding:0 18px}.grid2,.grid3{grid-template-columns:1fr}.nav{gap:16px}header{flex-wrap:wrap}.heading{flex-wrap:wrap}h1{font-size:34px}.metric .number{font-size:18px}} .nav button:nth-child(1){--tab:#2878df}.nav button:nth-child(2){--tab:#9254d6}.nav button:nth-child(3){--tab:#d93c62}.nav button:nth-child(4){--tab:#009baa}.nav button:nth-child(5){--tab:#07966e}.nav button:nth-child(6){--tab:#c57b09}.nav button.active{border-bottom-color:var(--tab);color:var(--tab)}.metric:nth-child(3n+1) .number{color:var(--blue)}.metric:nth-child(3n+2) .number{color:var(--purple)}.metric:nth-child(3n) .number{color:var(--green)}.section h2{color:#294d7c}.export-row{display:flex;justify-content:flex-end;gap:6px;margin:5px 0 12px}.export-row button{font-size:11px;color:#28579b;padding:4px 8px;border-color:#c9d8ed}.plot:active{cursor:grabbing}.matrix-plot,.bar-plot{background:#fff;max-width:100%;height:auto}.circuit svg{color:#17243a}.section:nth-of-type(3n+2) h2{color:#167965}.section:nth-of-type(3n) h2{color:#8050bf}.channel-acquisition{padding:22px 0 28px;border-top:2px solid var(--line);margin:14px 0 26px}.channel-acquisition+.channel-acquisition{margin-top:34px}.channel-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}.channel-heading h2{font:30px var(--head);color:var(--ink)}.readout-overview{padding:18px 0;border-top:1px solid var(--line)}.readout-overview h3{font-size:16px;margin-bottom:10px}.transition-detail{margin-top:16px}.transition-detail summary{color:var(--muted);cursor:pointer;font-size:13px}.transition-detail[open] summary{margin-bottom:10px}input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.output-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}.output-panel{min-width:0;padding:18px;border:1px solid var(--line);background:var(--paper)}.output-panel h3{font-size:17px;margin:0 0 10px}.outcome-head{font:30px var(--head);line-height:1.2}.outcome-head span{color:var(--blue);font:22px var(--mono);margin-left:8px}.output-panel .bar-plot{width:100%;max-width:620px}.readout-overview .table-scroll{max-height:370px}.readout-overview h3{color:var(--ink)}.readout-overview h3 span{font-weight:normal}.transition-detail{padding:6px 0}.transition-detail summary{font-weight:500}.kicker:empty{display:none}.channel-acquisition .section{padding:12px 0;margin-top:12px}.channel-acquisition{margin:10px 0 24px}.output-grid+.section{margin-top:24px}@media(max-width:850px){.output-grid{grid-template-columns:1fr}}</style></head><body><div class="shell"><header><div class="brand">nmr<b> / </b>workbench <span class="mono muted">V3</span></div><div id="headMeta" class="mono muted"></div></header><nav class="nav" id="nav"></nav><main id="main"></main><footer class="foot">NMR QIP · Captured simulation results · Offline, read-only report · Ideal gates are references only</footer></div>
-<script id="payload" type="application/json">__NMR_PAYLOAD__</script><script>
-'use strict';const D=JSON.parse(document.getElementById('payload').textContent),$=id=>document.getElementById(id);const tabs=['Overview','Quantum circuit','Pulse sequence','Spectroscopy','Quantum state','Hamiltonians'];const C={X:'#2878df',RX:'#2878df',Y:'#07966e',RY:'#07966e',Z:'#9254d6',RZ:'#9254d6',H:'#c57b09',S:'#009baa',T:'#009baa',CX:'#d93c62',CZ:'#d93c62',Delay:'#667991',Pulse:'#008caa',Rotation:'#008caa'};const speciesColors=['#2878df','#c57b09','#9254d6','#07966e','#d93c62'];const palette=['#2878df','#07966e','#d93c62'];let current='Overview',opIndex=-1,branchIndex=0,eventIndex=0,stateIndex='final',stateMode=D.final.effective?'effective':'physical',hamSource='static',hamTerm='H_internal';const specControls=D.readouts.map(()=>({component:'real',units:'hz',phase:0,zoom:{fid:null,spectrum:null}}));
-const fmt=(v,n=5)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v)===0?'0':Math.abs(v)<.001||Math.abs(v)>=1e6?Number(v).toExponential(3):Number(v).toPrecision(n).replace(/(?:\.0+|(\.\d+?)0+)$/,'$1');const ms=v=>fmt(v*1000)+' ms';const pct=v=>v==null?'—':(100*v).toFixed(5)+'%';const mem=v=>v<1024?v+' B':v<1048576?fmt(v/1024)+' KiB':fmt(v/1048576)+' MiB';const esc=x=>String(x??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const option=(v,l,sel)=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(l)}</option>`;const table=(heads,rows,click=false)=>`<div class="table-scroll"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr ${click?`data-click="${i}"`:''}>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;const metrics=arr=>`<div class="metrics">${arr.map(([l,v])=>`<div class="metric"><small>${esc(l)}</small><div class="number">${esc(v)}</div></div>`).join('')}</div>`;const head=(name,sub)=>`<div class="heading"><h1>${name}</h1><span class="kicker">${sub}</span></div>`;const section=(title,content)=>`<section class="section"><h2>${title}</h2>${content}</section>`;const swatch=(color,label)=>`<span><i class="swatch" style="background:${color}"></i>${esc(label)}</span>`;const empty=t=>`<div class="empty">${esc(t)}</div>`;
-function matrix(m,part='re',maxval=1){if(!m)return empty('Unavailable');let a=part==='abs'?m.re.map((r,i)=>r.map((x,j)=>Math.hypot(x,m.im[i][j]))):m[part],n=a.length,max=maxval??a.reduce((m,r)=>r.reduce((q,v)=>Math.max(q,Math.abs(v)),m),1e-30),size=Math.max(10,Math.min(62,Math.floor(420/n))),L=38,W=L+n*size+12,H=L+n*size+42,clip=a.some(r=>r.some(v=>Math.abs(v)>max+1e-9));let svg=`<svg class="matrix-plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${part} matrix"><rect width="100%" height="100%" fill="white"/>`;for(let i=0;i<n;i++){if(n<=16){let label=i.toString(2).padStart(D.system.n,'0');svg+=`<text x="${L+i*size+size/2}" y="24" text-anchor="middle" font-size="9">${label}</text><text x="${L-5}" y="${L+i*size+size/2+3}" text-anchor="end" font-size="9">${label}</text>`}for(let j=0;j<n;j++){let v=a[i][j],z=Math.min(1,Math.abs(v)/max),x=L+j*size,y=L+i*size,col=v<0?'217,60,98':'40,120,223';svg+=`<rect x="${x}" y="${y}" width="${size-1}" height="${size-1}" fill="rgb(${col})" fill-opacity="${z}"><title>${i}, ${j}: ${v}</title></rect>`;if(n<=8)svg+=`<text x="${x+size/2}" y="${y+size/2+3}" text-anchor="middle" style="fill:${z>.65?'white':'#17243a'}" font-size="10">${fmt(v,3)}</text>`}}let label=part==='abs'?'Magnitude':'Real / imaginary'.replace('Real / imaginary',part==='re'?'Real':'Imaginary');svg+=`<text x="${L}" y="${H-15}" font-size="9">${label} · ${maxval===null?'relative':'fixed'} scale</text></svg>`;return `<div class="note mono">${part==='abs'?'0 to '+fmt(max):'−'+fmt(max)+' to +'+fmt(max)}${clip?' · values beyond scale saturated':''}</div>${svg}<div class="legend">${part==='abs'?'':swatch('#d93c62','Negative')}${swatch('#ffffff','Zero')}${swatch('#2878df',part==='abs'?'Magnitude':'Positive')}</div>`}
-function bars(labels,vals,colors,format=fmt,scale=null){let max=scale??Math.max(...vals.filter(v=>v!=null).map(Math.abs),1e-30),W=620,H=36+labels.length*26,negative=vals.some(v=>v<0),L=110,R=510,Z=negative?(L+R)/2:L,span=negative?(R-L)/2:R-L;let svg=`<svg class="bar-plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Basis outcomes"><rect width="100%" height="100%" fill="white"/><line x1="${Z}" x2="${Z}" y1="8" y2="${H-22}" stroke="#b8c8de"/>`;labels.forEach((l,i)=>{let v=vals[i]??0,w=Math.min(1,Math.abs(v)/max)*span,y=12+i*26,c=Array.isArray(colors)?colors[i%colors.length]:colors;svg+=`<text x="${L-8}" y="${y+12}" text-anchor="end">${esc(l)}</text><rect x="${v<0?Z-w:Z}" y="${y}" width="${w}" height="16" rx="2" fill="${v<0?'#d93c62':c||'#2878df'}"/><text x="${R+8}" y="${y+12}">${esc(format(v))}</text>`});return svg+`<text x="${L}" y="${H-6}">${negative?'−'+fmt(max):'0'}</text><text x="${R}" y="${H-6}" text-anchor="end">${fmt(max)}</text></svg>`}
-function plot(id,x,series,opts={}){const cv=$(id);if(!cv)return;const ctx=cv.getContext('2d'),dpr=devicePixelRatio||1,w=Math.max(320,cv.clientWidth),h=cv.clientHeight||270;cv.width=w*dpr;cv.height=h*dpr;ctx.scale(dpr,dpr);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);const L=68,R=w-20,T=17,B=h-45;let xmin=opts.range?.[0]??Math.min(x[0],x.at(-1)),xmax=opts.range?.[1]??Math.max(x[0],x.at(-1));if(xmin===xmax){xmin-=.5;xmax+=.5}let lo=Infinity,hi=-Infinity;for(const s of series)for(let i=0;i<x.length;i++)if(x[i]>=xmin&&x[i]<=xmax&&s.y[i]!=null&&Number.isFinite(s.y[i])){lo=Math.min(lo,s.y[i]);hi=Math.max(hi,s.y[i])}if(!Number.isFinite(lo)){lo=0;hi=1}if(opts.zero){lo=Math.min(0,lo);hi=Math.max(0,hi)}if(lo===hi){lo-=.05*Math.abs(lo)||1;hi+=.05*Math.abs(hi)||1}const margin=(hi-lo)*.08;lo-=margin;hi+=margin;const X=v=>L+(opts.reverse?xmax-v:v-xmin)/(xmax-xmin)*(R-L),Y=v=>B-(v-lo)/(hi-lo)*(B-T);ctx.font='10px monospace';ctx.fillStyle='#53647a';ctx.strokeStyle='#e0e8f3';for(let j=0;j<=5;j++){const y=T+(B-T)*j/5;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(fmt(hi-(hi-lo)*j/5,3),L-8,y+3)}for(let j=0;j<=5;j++){const xx=L+(R-L)*j/5;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,B);ctx.stroke();ctx.textAlign='center';ctx.fillText(fmt(opts.reverse?xmax-(xmax-xmin)*j/5:xmin+(xmax-xmin)*j/5,4),xx,B+16)}ctx.fillText(opts.label||'',(L+R)/2,h-8);ctx.save();ctx.beginPath();ctx.rect(L,T,R-L,B-T);ctx.clip();series.forEach((s,j)=>{ctx.strokeStyle=s.color||palette[j%3];ctx.lineWidth=1.45;ctx.beginPath();let started=false;for(let i=0;i<x.length;i++){const v=s.y[i];if(v==null||!Number.isFinite(v)){started=false;continue}if(started)ctx.lineTo(X(x[i]),Y(v));else{ctx.moveTo(X(x[i]),Y(v));started=true}}ctx.stroke();if(x.length<80){for(let i=0;i<x.length;i++)if(s.y[i]!=null){ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(X(x[i]),Y(s.y[i]),2.8,0,2*Math.PI);ctx.fill()}}});ctx.restore();cv.onmousemove=e=>{const px=e.offsetX;if(px<L||px>R)return;const xx=xmin+(opts.reverse?R-px:px-L)/(R-L)*(xmax-xmin);let a=0,b=x.length-1,asc=x[0]<=x.at(-1);while(a<b){const m=(a+b)>>1;if((x[m]<xx)===asc)a=m+1;else b=m}if(a>0&&Math.abs(x[a-1]-xx)<Math.abs(x[a]-xx))a--;const out=$(id+'Cursor');if(out)out.textContent=`${opts.label||'x'}: ${fmt(x[a],7)} · `+series.map(s=>`${s.name}: ${fmt(s.y[a],7)}`).join(' | ')};if(opts.onPan){let full=[Math.min(x[0],x.at(-1)),Math.max(x[0],x.at(-1))];cv.onpointerdown=e=>{if(e.button!==0||xmax-xmin>=full[1]-full[0])return;const start=e.clientX,base=[xmin,xmax],width=R-L,span=xmax-xmin;cv.setPointerCapture(e.pointerId);cv.onpointermove=ev=>{let dx=(ev.clientX-start)/width*span*(opts.reverse?1:-1),a=Math.max(full[0],Math.min(full[1]-span,base[0]+dx));opts.onPan([a,a+span])};let stop=()=>{cv.onpointermove=null;cv.onpointerup=null;cv.onpointercancel=null};cv.onpointerup=stop;cv.onpointercancel=stop}}return [xmin,xmax]}
-function basisLabel(i){return '|'+i.toString(2).padStart(D.system.n,'0')+'⟩'}
-function outcomeChart(values,valid){
-  const rows=values.map((v,i)=>({v,i})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
-  const visible=rows.length>16?rows.slice(0,12):rows.sort((a,b)=>a.i-b.i);
-  const labels=visible.map(r=>basisLabel(r.i)),data=visible.map(r=>r.v);
-  return bars(labels,data,'#2878df',valid?v=>(100*v).toFixed(2)+'%':v=>fmt(v,5),
-    Math.max(1,...data.map(Math.abs)))+
-    (rows.length>16?`<p class="note">Showing the 12 largest entries; all entries are available in Quantum state.</p>`:'');
-}
-function overview(){
-  const s=D.final,eff=s.effective,valid=!!s.effective_validity?.valid,
-        rho=eff||s.physical,diag=rho.re.map((r,i)=>r[i]),measured=D.population_readout,
-        most=diag.reduce((best,v,i)=>v>diag[best]?i:best,0),canSample=eff?valid:s.validity.valid;
-  const computed=`<h3>${eff?'Simulated effective output':'Physical circuit output'}</h3>`+
-    (canSample?`<p class="outcome-head">${basisLabel(most)} <span>${(100*diag[most]).toFixed(2)}%</span></p>`+
-      `<p class="note">Largest computed basis probability${eff?' in the polarization-rescaled logical state':''}.</p>`:
-      `<p class="warning">Effective state is not positive semidefinite. Diagonal values are signed estimates, not probabilities.</p>`)+
-    outcomeChart(diag,canSample)+
-    `<p class="note">Calculated from the simulated density matrix, not reconstructed from an NMR scan.</p>`+
-    (s.shots?.[eff?'effective':'physical']?`<details class="transition-detail"><summary>Simulated projective shots (${D.shots})</summary>${outcomeChart(s.shots[eff?'effective':'physical'].map(v=>v/D.shots),true)}</details>`:'');
-  const measuredContent=measured?.available?
-    `<h3>Population estimate from NMR</h3>`+
-    (!measured.valid?`<p class="warning">Signed estimates include out-of-range entries; do not treat as probabilities.</p>`:'')+
-    outcomeChart(measured.populations,measured.valid)+
-    `<p class="note">Estimated from fitted complex FIDs after independent 90° Y readouts. Maximum relative fit residual: ${(100*measured.fit_error).toFixed(2)}%. This reconstructs populations only, not the full quantum state.</p>`:
-    `<h3>Population estimate from NMR</h3><p class="note">${esc(measured?.reason||'No eligible NMR acquisition.')}</p><p class="note">Computed outcome probabilities remain available; NMR detection alone does not return bitstrings.</p>`;
-  return head('Circuit output','')+
-    `<p class="mono muted">${D.system.n} spins · ${esc(D.system.channels.join(' / '))} · ${D.experiment.gate_count} gates · ${esc(D.experiment.evolution_mode)}${D.final_accuracy?.effective_fidelity!=null?' · effective fidelity '+pct(D.final_accuracy.effective_fidelity):''}</p>`+
-    `<div class="output-grid"><article class="output-panel">${computed}</article><article class="output-panel">${measuredContent}</article></div>`+
-    overviewReadout()+
-    `<details class="transition-detail"><summary>Spin system and acquisition parameters</summary><p class="mono">B₀ = ${fmt(D.system.B0)} T · ${fmt(D.system.temperature)} K · ε = ${fmt(D.epsilon)}</p>`+
-    table(['Spin','Species','Shift / ppm','T₁ / s','T₂ / s'],D.system.spins.map((v,i)=>[i,v.species,fmt(v.shift),fmt(v.T1),fmt(v.T2)]))+
-    `</details>`;
-}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NMR QIP — Workbench</title>
+<style>
+:root{--bg:#f4f6f9;--paper:#fff;--ink:#172c40;--sub:#5e7185;--line:#dce4ec;--a:#245f99;--b:#ab582d;--teal:#207c77;--green:#177548;--purple:#7955a4;--shadow:0 2px 4px #172c4007;--mono:'DejaVu Sans Mono',Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:var(--paper);border-bottom:1px solid var(--line)}.shell{max-width:1500px;margin:auto;padding:0 36px}.top{height:70px;display:flex;justify-content:space-between;align-items:center}.brand{font-size:22px;font-weight:720;letter-spacing:-.65px}.brand span{font-weight:400;color:var(--sub)}.run{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--sub)}.dot{background:var(--teal);border-radius:50%;width:8px;height:8px}.nav{display:flex;gap:27px;overflow:auto}.nav button{font:600 13px system-ui;white-space:nowrap;border:0;background:none;padding:14px 0 15px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer}.nav button.active{color:var(--a);border-bottom-color:var(--a)}main{padding-top:26px;padding-bottom:40px}h1,h2,h3,p{margin:0}h1{font-size:30px;font-weight:690;letter-spacing:-.95px}h2{font-size:16px;font-weight:690;letter-spacing:-.2px}h3{font-size:13px;font-weight:630;color:var(--sub)}.lead{color:var(--sub);font-size:13px;margin-top:4px}.heading{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px}.label{color:var(--sub);font-size:11px;font-weight:650;letter-spacing:.35px;text-transform:uppercase}.muted{color:var(--sub)}.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);margin-bottom:20px}.metric{padding:15px 18px;border-right:1px solid var(--line)}.metric:last-child{border:0}.value{font-size:23px;font-weight:650;letter-spacing:-.65px;margin:5px 0 2px}.small{font-size:12px;color:var(--sub)}.card{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}.cardhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}.grid{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr);gap:17px}.stack{display:grid;gap:17px;align-content:start}.equal{grid-template-columns:repeat(2,minmax(0,1fr))}.full{margin-top:17px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,select{font:inherit;color:var(--ink);background:#fff;border:1px solid #cbd7e3;border-radius:4px;padding:6px 10px;cursor:pointer}button:hover{border-color:var(--a);color:var(--a)}button.primary{background:var(--a);color:#fff;border-color:var(--a)}button.selected{background:#eaf2fa;color:var(--a);border-color:#a8c3dc}select{min-width:120px}button.link{border:0;background:none;padding:0;color:var(--a);font-size:12px;font-weight:650}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}.divider{height:1px;background:var(--line);margin:13px 0}.matrixpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.matrixpane{min-width:0;text-align:center}.matrixpane h3{color:var(--ink);margin-top:8px}.matrixpane svg{width:100%;height:auto;display:block}.legend{display:flex;justify-content:center;gap:18px;align-items:center;font-size:11px;color:var(--sub);margin-top:4px}.swatch{display:inline-block;width:9px;height:9px;border-radius:1px;margin-right:5px}.controls{margin:12px 0 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.controlgroup{display:flex;gap:7px;align-items:center}.controlgroup label{font-size:12px;color:var(--sub)}.basis{display:grid;grid-template-columns:repeat(4,1fr);align-items:end;gap:10px;margin:12px 0 5px}.basis div{text-align:center;min-width:0}.prob{height:65px;display:flex;justify-content:center;align-items:flex-end;border-bottom:1px solid var(--line);margin:3px 0 4px}.prob i{display:block;background:var(--a);width:46%;min-height:1px}.probtxt{font:11px var(--mono)}.circuit{width:100%;display:block}.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.facts div b{display:block;font-size:15px;margin-top:3px;font-weight:650}.strip{display:flex;flex-wrap:wrap;gap:9px}.pill{border:1px solid var(--line);color:var(--sub);padding:4px 8px;border-radius:4px;font-size:11px}.pill:before{content:"";width:6px;height:6px;display:inline-block;background:var(--teal);border-radius:50%;margin-right:5px}.tablewrap{overflow:auto;max-height:360px}table{width:100%;border-collapse:collapse;font-size:12px}th{font-size:11px;text-transform:uppercase;letter-spacing:.25px;text-align:left;color:var(--sub);background:#f3f6f9;position:sticky;top:0}th,td{padding:9px 10px;border-bottom:1px solid #e9eef3;white-space:nowrap}td.num{font-family:var(--mono)}tr.pick{cursor:pointer}tr.pick:hover,tr.active{background:#edf4fa}.plot{width:100%;height:auto;display:block}.plot text,.matrixpane svg text,.circuit text{font-family:system-ui;font-size:10px;fill:var(--sub)}.linekey{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--sub)}.band{background:#edf4fa;border-left:3px solid var(--a);padding:9px 12px;font-size:12px;color:var(--sub);margin-top:12px}.preview-note{font-size:12px;color:var(--sub);padding:15px 0 22px;border-top:1px solid var(--line)}.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.numbers div{border-top:1px solid var(--line);padding-top:8px}.numbers b{display:block;font:12px var(--mono);font-weight:600;margin-top:4px}.phase{width:85px}.slider{width:100%;accent-color:var(--a)}.plotnote{font-size:11px;color:var(--sub);margin:5px 0}.viewtitle{font-size:12px;color:var(--sub)}.scroller{overflow:auto}.subtle{background:#f7f9fb;padding:12px;border-radius:4px}.tag{color:var(--teal);font-size:11px;font-weight:650}.histcount{font:11px var(--mono);color:var(--sub)}svg text{user-select:none}svg [data-gate],svg [data-event]{cursor:pointer}svg [data-gate]:hover,svg [data-event]:hover{filter:brightness(.82)}@media(max-width:950px){.shell{padding:0 18px}.grid,.equal{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.matrixpair{gap:0}.top{height:62px}.run{font-size:11px}.nav{gap:18px}}@media(max-width:500px){.matrixpair{grid-template-columns:1fr}.heading{flex-wrap:wrap}.facts{grid-template-columns:1fr 1fr}.brand{font-size:18px}.metric .value{font-size:18px}.run{display:none}}
+/* Instrument-workbench palette: neutral grey surfaces, functional accents. */
+:root{--bg:#f0f1f3;--paper:#fff;--header:#fafafa;--surface:#f5f6f8;--ink:#263340;--sub:#607081;--line:#d6dadd;--a:#2368a2;--b:#ad5c2b;--teal:#168578;--green:#28884e;--purple:#7955a4;--amber:#a77419;--ch1:#287cb9;--ch2:#c46a2d;--ch3:#906dc9;--ch4:#219787;--ch5:#ad4d87;--gradient:#b7811b;--delay:#86939e;--grid:#dce2e7;--pos:#4c86b5;--posdark:#2b608c;--poslight:#80b3d7;--neg:#be6954;--negdark:#8e4d34;--neglight:#d99678;--select:#e4eef6;--chart:#f1f4f7;--warning:#93651c;--warningbg:#fcf4e4;--shadow:0 1px 3px #0000000b}
+:root[data-theme="dark"]{--bg:#303030;--paper:#3b3b3b;--header:#282828;--surface:#333333;--ink:#e3e3e3;--sub:#b7b7b7;--line:#535353;--a:#71b3e7;--b:#e4a16b;--teal:#5bc7b3;--green:#89c780;--purple:#bfa1ed;--amber:#e4bb68;--ch1:#74b5e9;--ch2:#e8a26c;--ch3:#bca0ee;--ch4:#66c9ba;--ch5:#dc8cba;--gradient:#e4be69;--delay:#969da5;--grid:#575757;--pos:#6a9ece;--posdark:#416e9b;--poslight:#91bde4;--neg:#ce856d;--negdark:#a45e49;--neglight:#e8ab95;--select:#43505a;--chart:#333333;--warning:#e7be7a;--warningbg:#463d30;--shadow:0 2px 5px #00000019;color-scheme:dark}
+body{font-size:13px;letter-spacing:0;line-height:1.48}header{background:var(--header)}.shell{max-width:1510px;padding-inline:30px}.top{height:64px}.brand{font-size:21px;font-weight:700;text-transform:none}.brand span{color:var(--sub)}.nav{gap:24px}.nav button{border-bottom:3px solid transparent}.nav button.active{color:var(--tab-accent);border-color:var(--tab-accent)}.nav button:hover{color:var(--tab-accent)}h1{font-size:27px;letter-spacing:-.7px}h2{font-size:15px}.card{padding:15px 17px;border-radius:5px}.cardhead{margin-bottom:10px}.cardhead h2{display:flex;align-items:center;gap:9px}.metric{padding:13px 17px}.metric .value{font-size:22px}.metric:nth-child(1) .value{color:var(--ch1)}.metric:nth-child(2) .value{color:var(--teal)}.metric:nth-child(3) .value{color:var(--purple)}.metric:nth-child(4) .value{color:var(--amber)}.cardhead h2::before{content:"";height:13px;width:3px;background:var(--card-accent,var(--a));border-radius:1px;display:inline-block}.accent-teal{--card-accent:var(--teal)}.accent-purple{--card-accent:var(--purple)}.accent-amber{--card-accent:var(--amber)}.accent-blue{--card-accent:var(--ch1)}.accent-orange{--card-accent:var(--ch2)}
+button,select{background:var(--surface);border-color:var(--line);color:var(--ink);border-radius:4px}button.primary{background:var(--a);color:var(--header);border-color:var(--a)}button.selected{background:var(--select);color:var(--a);border-color:var(--a)}button:hover,button:focus-visible,select:focus-visible{border-color:var(--a)}button.link{color:var(--a);background:transparent}button:disabled,select:disabled,input:disabled{cursor:not-allowed;opacity:.48;filter:none}button:disabled:hover{color:var(--sub);border-color:var(--line)}.pill{background:var(--surface);border-color:var(--line)}.pill.off{color:var(--sub);opacity:.72}.pill.off:before{background:var(--delay)}.pill.on:before{background:var(--teal)}.prob i{background:var(--ch1)}.prob{border-color:var(--line)}.plot text,.matrixpane svg text,.circuit text{fill:var(--sub)}.band{border-left-color:var(--a);background:var(--surface);color:var(--sub)}.subtle{background:var(--surface)}th{background:var(--surface);color:var(--sub)}th,td{border-bottom:1px solid var(--line)}tr.pick:hover,tr.active{background:var(--select)}.matrixpane h3{color:var(--ink)}.mat-note{color:var(--sub);font-size:11px;margin:6px 0}.matrixpair{gap:4px}.matrixpane svg{max-height:244px}.negative{color:var(--neg)}.positive{color:var(--pos)}.dot{background:var(--teal)}.preview-note{color:var(--sub)}.themeBtn{display:flex;align-items:center;gap:7px;font-size:12px}.theme-icon{font-size:16px;color:var(--amber);line-height:1}.previewSettings{position:relative}.previewSettings summary{display:block;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12px;color:var(--ink);background:var(--surface);white-space:nowrap}.previewSettings summary::-webkit-details-marker{display:none}.previewSettings[open] summary{border-color:var(--a)}.settings-pop{position:absolute;z-index:20;right:0;top:35px;width:292px;background:var(--paper);border:1px solid var(--line);padding:14px;border-radius:5px;box-shadow:0 8px 24px #0003}.settings-pop label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.settings-pop input{accent-color:var(--a)}.settings-pop p{font-size:11px;color:var(--sub);margin:8px 0}.settings-pop .small-head{font-weight:650;color:var(--ink);margin-top:8px}.disabled-panel{background:var(--surface);border:1px dashed var(--line);padding:20px 17px;min-height:130px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;border-radius:4px;gap:7px}.disabled-panel h3{font-size:14px;color:var(--sub)}.disabled-panel code,.hint code{font-family:var(--mono);font-size:11px;white-space:normal;color:var(--a);overflow-wrap:anywhere}.disabled-panel p,.hint{font-size:12px;color:var(--sub);line-height:1.5}.disabled-panel .unavailable{display:flex;align-items:center;gap:8px;color:var(--warning)}.disabled-panel .unavailable::before{content:"";border:1px solid var(--warning);width:10px;height:10px;border-radius:50%;display:inline-block}.hint{color:var(--sub);padding:10px 12px;background:var(--surface);border-left:2px solid var(--warning);margin:8px 0}.disabled-preview{filter:saturate(.15);opacity:.65;pointer-events:none}.tomo-compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}.tomo-compare>div+div{border-left:1px solid var(--line);padding-left:16px}.tomo-compare h3{font-size:13px;color:var(--ink)}.overview-grid{grid-template-columns:1.25fr 1fr 1fr}.mode-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.historytable th,.historytable td{padding:8px}.graph-toolbar{justify-content:space-between;row-gap:10px}.graph-host{border:1px solid var(--line);background:var(--surface);border-radius:4px;overflow:hidden;margin-top:12px}.graph-host svg{display:block;width:100%;min-height:260px}.event-symbol{font:10px var(--mono);fill:var(--ink)}.kpi-inline{display:flex;gap:14px;align-items:center;font-size:12px}.kpi-inline b{font-family:var(--mono);color:var(--teal)}.statline{display:flex;align-items:center;gap:9px}.statline b{font-size:15px}.section-acq{margin-top:16px}.mini-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:13px 0 0}.chip{padding:3px 8px;background:var(--surface);border:1px solid var(--line);border-radius:3px;font:11px var(--mono);color:var(--sub)}.rf-block{cursor:pointer}.plotnote{color:var(--sub)}.nav-unavailable{opacity:.65}.nav-unavailable::after{content:" ·";color:var(--warning)}.small-note{font-size:11px;color:var(--sub)}.notice-icon{font-weight:700;color:var(--warning)}.pulse-controls select{max-width:220px}.export-note{color:var(--sub)}
+@media(max-width:1000px){.overview-grid{grid-template-columns:1fr 1fr}.tomo-compare{grid-template-columns:1fr}.tomo-compare>div+div{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}.settings-pop{right:-65px}}@media(max-width:650px){.top{height:auto;padding:12px 0;flex-wrap:wrap}.run{display:flex;flex-wrap:wrap}.overview-grid{grid-template-columns:1fr}.shell{padding-inline:14px}.nav{gap:15px}.matrixpair{grid-template-columns:1fr 1fr}.settings-pop{right:-60px}.matrixpane svg{max-height:none}.heading{flex-wrap:wrap}.metrics .value{font-size:18px}}
 
-function peakTable(a){
-  if(!a.peaks.length)return empty(a.meta.excite?'No detectable peaks in this acquisition.':'No detected transverse signal; use excite=True for a Z readout.');
-  const rows=[...a.peaks].sort((x,y)=>y.hz-x.hz).map(p=>{
-    const g=a.transitions?.find(t=>t.candidate&&t.candidate.hz===p.hz);
-    const matches=g?g.members.map(m=>m.a+' ↔ '+m.b).join(', '):'Unassigned / overlapping';
-    const absorption=Math.abs(p.re)>=.8*p.magnitude;
-    let meaning=absorption?(p.re>0?'Positive absorption':'Negative absorption'):'Phase / dispersion';
-    if(g?.population_difference_estimate!=null && g.members.length===1){
-      const m=g.members[0],d=g.population_difference_estimate;
-      meaning='Δp('+m.a+'−'+m.b+') ≈ '+fmt(d,4);
-    }
-    return [fmt(p.hz,6),matches,fmt(p.re,5),meaning];
-  });
-  return table(['Observed offset / Hz','Transition','In-phase intensity','Interpretation'],rows);
+.card{overflow:hidden}.plotframe{background:var(--surface);border:1px solid var(--line);border-radius:4px;margin:6px 0;min-width:0}.plotframe svg{display:block;width:100%;height:auto}.spectral-svg{cursor:crosshair;touch-action:none}.matrixpane svg{max-height:300px}.cardhead .actions{flex-shrink:0}.state-table{max-height:390px}.circuit-scroll{overflow-x:auto;padding-bottom:4px}.circuit-scroll svg{display:block;max-width:none}.history-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.count{font:11px var(--mono);color:var(--sub)}.tab-unavailable{opacity:.66}.tab-unavailable::after{content:" ·";color:var(--warning)}.numerical-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px 14px}.numerical-grid>div{min-width:0}.numerical-grid b{display:block;font:12px var(--mono);overflow-wrap:anywhere;margin-top:4px}.diag-bars{max-height:375px;overflow:auto}.diag-row{display:grid;grid-template-columns:70px 1fr 115px;align-items:center;gap:8px;margin:6px 0;font-size:11px}.diag-line{height:10px;background:var(--surface);position:relative;border:1px solid var(--line);border-radius:1px}.diag-line span{position:absolute;top:0;bottom:0}.snapshot-controls{max-width:100%;flex-wrap:wrap}.snapshot-controls select{max-width:100%;min-width:0}.wrapline{overflow-wrap:anywhere}.spin-line{color:var(--sub);font-size:11px}.dot-on{color:var(--teal)}.tag{color:var(--teal)}.section-caption{font-size:11px;color:var(--sub);margin:5px 0 0}.sphere-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.sphere-cell{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px;text-align:center}.sphere-cell svg{width:100%;max-height:155px}.sphere-cell .mono{font-size:10px}.metric small{display:block}.zero-note{background:var(--surface);border:1px dashed var(--line);padding:10px;margin-top:8px;font-size:12px;color:var(--sub)}.button-group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.range-input{appearance:none;width:100%;accent-color:var(--a);margin:12px 0}.chip{white-space:nowrap}.title-with-status{display:flex;gap:10px;align-items:center}.compact td,.compact th{padding:7px 8px}.accent-good{--card-accent:var(--teal)}.accent-purple{--card-accent:var(--purple)}.accent-amber{--card-accent:var(--amber)}.accent-orange{--card-accent:var(--ch2)}.accent-blue{--card-accent:var(--ch1)}.spec-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.spec-controls input{max-width:85px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:4px;color:var(--ink);font:inherit}.panel-heading{font-weight:650;font-size:13px;margin:0 0 5px}.data-message{background:var(--surface);padding:15px;border-radius:4px;color:var(--sub)}.scroll-note{font-size:11px;color:var(--sub);margin:5px 0}.selection-outline{outline:1px solid var(--a)}.mono{overflow-wrap:anywhere}.header-spin{max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.circuit-gate{cursor:pointer}.phase-key{color:var(--sub)}.matrixpane .plotframe{border:0;background:transparent}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media(max-width:650px){.header-spin{max-width:100%}.diag-row{grid-template-columns:50px 1fr 100px}.matrixpair{grid-template-columns:1fr}.metric .value{font-size:18px}.cardhead{flex-wrap:wrap}.pulse-controls select{max-width:100%}.circuit-scroll{overflow-x:auto}}
+#pulse-graph line,#pulse-graph text{pointer-events:none}
+</style></head><body>
+<header><div class="shell"><div class="top"><div class="brand">NMR QIP <span>/ Workbench</span></div><div class="run"><span class="dot"></span><span id="headMeta" class="header-spin"></span><button id="theme" class="themeBtn" onclick="toggleTheme()">☀ Light mode</button></div></div><nav class="nav" id="nav" aria-label="Workbench views"></nav></div></header>
+<main class="shell" id="main"></main>
+<footer class="shell"><div class="preview-note">Offline results viewer · physical evolution and acquisitions are performed only by the Python simulator.</div></footer>
+<script id="payload" type="application/json">__NMR_PAYLOAD__</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+let D;
+try { D = JSON.parse(el('payload').textContent); }
+catch (_) {
+  el('main').innerHTML = '<div class="card"><h1>Workbench template</h1><p>Run visualization.dashboard(sim, ...) to populate this template with simulation results.</p></div>';
 }
-function interpretation(a){
-  const epsilon=a.meta.epsilon,raw=a.initial_signal;
-  let text=`<p class="note">Initial signal: ⟨Fₓ⟩ = ${fmt(raw?.re,5)}, ⟨Fᵧ⟩ = ${fmt(raw?.im,5)}.`+
-    (a.meta.excite&&epsilon!=null&&Math.abs(epsilon)>1e-15?
-      ` 90° Y readout: effective-scale Σ⟨Z⟩ ≈ ${fmt(2*raw.re/epsilon,5)}.`:'')+`</p>`;
-  if(a.alias_warning)text+=`<p class="warning">${esc(a.alias_warning)}</p>`;
-  return text+peakTable(a);
-}
-function transitionDetails(a){
-  if(a.transitions==null)return empty('The original acquisition record is unavailable.');
-  return table(['Nominal Hz','Transition(s)','Initial |A|','Phase','Assignment'],a.transitions.map(g=>[
-    fmt(g.hz,7),g.members.map(m=>'q'+m.spin+': '+m.a+' ↔ '+m.b).join(' · '),
-    fmt(g.magnitude,6),g.phase_deg==null?'—':fmt(g.phase_deg,4)+'°',g.status
-  ]));
-}
-function overviewReadout(){
-  if(!D.readouts.length)return section('NMR readout',empty('No acquisition recorded.'));
-  return section('NMR readout',D.readouts.map(a=>`<article class="readout-overview"><h3>${esc(a.channel)} <span class="mono muted">· ${a.meta.excite?'90° Y readout':'Direct detection'}</span></h3>${interpretation(a)}</article>`).join('')+
-    `<p class="note">Peak assignments are frequency-based candidates; overlapping or aliased lines remain unassigned. Signed peak intensity is not a probability.</p>`);
-}
-
-function opLabel(o){return o.name+(o.args?.length?' '+o.args.map(v=>v===null?'all':typeof v==='number'?fmt(v,4):String(v)).join(','):'')}
-function circuit(){let n=D.system.n,ops=D.operations,W=Math.max(650,150+ops.length*105),H=65+n*65,svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Logical circuit">`;for(let i=0;i<n;i++){let y=45+i*65;svg+=`<text x="15" y="${y+4}" style="fill:${speciesColors[D.system.channels.indexOf(D.system.spins[i].species)%5]}">q${i} · ${esc(D.system.spins[i].species)}</text><line x1="110" x2="${W-20}" y1="${y}" y2="${y}" stroke="#a7b8d0"/>`};ops.forEach((o,j)=>{let x=155+j*105,col=C[o.name]||'#667991',a=o.args;svg+=`<g class="gate" data-op="${j}" tabindex="0" role="button" aria-label="${esc(opLabel(o))}"><title>${esc(opLabel(o))}</title>`;if(j===opIndex)svg+=`<rect x="${x-43}" y="10" width="86" height="${H-20}" fill="#e0eaff" rx="4"/>`;if(o.kind==='gate'&&['CX','CZ'].includes(o.name)){let yc=45+a[0]*65,yt=45+a[1]*65;svg+=`<line x1="${x}" x2="${x}" y1="${yc}" y2="${yt}" stroke="${col}" stroke-width="2"/><circle cx="${x}" cy="${yc}" r="5" fill="${col}"/>`;svg+=o.name==='CX'?`<circle cx="${x}" cy="${yt}" r="16" fill="#ffffff" stroke="${col}" stroke-width="2"/><path d="M${x-11},${yt}h22 M${x},${yt-11}v22" stroke="${col}" stroke-width="2"/>`:`<rect x="${x-19}" y="${yt-17}" width="38" height="34" rx="4" fill="${col}"/><text x="${x}" y="${yt+4}" text-anchor="middle" style="fill:white">Z</text>`}else{let rot=['RX','RY','RZ'].includes(o.name),target=rot?a[1]:a[0],targets=o.kind==='gate'?(target==null?Array.from({length:n},(_,i)=>i):[target]):Array.from({length:n},(_,i)=>i);targets.forEach(i=>{let y=45+i*65;svg+=`<rect x="${x-36}" y="${y-21}" width="72" height="42" rx="4" fill="${col}" ${o.kind==='gate'?'':'opacity=".65"'}/><text x="${x}" y="${y+(rot?-3:4)}" text-anchor="middle" style="fill:white;font-size:12px">${esc(o.kind==='replay'?'Replay':o.name)}</text>${rot?`<text x="${x}" y="${y+12}" text-anchor="middle" style="fill:white;font-size:10px">${fmt(a[0],4)} rad</text>`:''}`})}svg+='</g>'});svg+='</svg>';let o=ops[opIndex];return head('Quantum circuit','')+`<div class="legend">${Object.entries({X:C.X,Y:C.Y,Z:C.Z,H:C.H,'S / T':C.S,'CX / CZ':C.CX,'RF / delay':'#667991'}).map(([k,v])=>swatch(v,k)).join('')}</div><div class="circuit">${svg}</div><p class="note">Click a gate to inspect its state, local fidelity and physical implementation. Manual RF and delay blocks are not ideal logical gates.</p>`+section('Operation inspector',o?`<div class="selected-gate"><h3>${esc(opLabel(o))}</h3>${metrics([['Physical duration',ms(o.duration)],['RF pulses',o.pulse_count],['Local physical F',pct(o.local?.fidelity)],['Local effective F',pct(o.local?.effective_fidelity)]])}<div class="toolbar"><button id="gotoState">Inspect state</button><button id="gotoPulse">Inspect RF sequence</button></div><div class="grid2"><div>${matrix(o.snapshot.effective||o.snapshot.physical)}</div><div>${table(['Metric','Value'],[['Cumulative physical F',pct(o.cumulative?.fidelity)],['Cumulative effective F',pct(o.cumulative?.effective_fidelity)],['Local trace distance',fmt(o.local?.trace_distance)],['Local relative deviation error',fmt(o.local?.relative_deviation_error)],['Evolution',o.evolution_mode]])}</div></div></div>`:empty('Select an operation above.'))+`<details class="transition-detail"><summary>Recorded operations</summary>`+table(['#','Operation','Mode','Physical duration','Pulses','Local physical F','Local effective F'],ops.map((o,i)=>[i+1,opLabel(o),o.evolution_mode,ms(o.duration),o.pulse_count,pct(o.local?.fidelity),pct(o.local?.effective_fidelity)]),true)+`</details>`}
-function pulseView(){let b=D.branches[branchIndex],es=b.events,chs=D.system.channels,end=es.at(-1)?.end||0,W=1000,H=70+chs.length*90,L=95,R=975,X=t=>L+t/(end||1)*(R-L),max=Math.max(1,...es.map(e=>Math.abs(e.amplitude))),svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="RF pulse tracks">`;for(let j=0;j<chs.length;j++){let y=65+j*90;svg+=`<text x="12" y="${y}">${esc(chs[j])}</text><line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="#a7b8d0"/>`;es.forEach((e,i)=>{if(e.type!=='pulse'||e.channel!=null&&e.channel!==chs[j])return;let hue=((e.phase*180/Math.PI)%360+360)%360,ht=52*Math.abs(e.amplitude)/max;svg+=`<rect data-event="${i}" x="${X(e.start)}" y="${y-ht}" width="${Math.max(1,X(e.end)-X(e.start))}" height="${Math.max(2,ht)}" fill="hsl(${hue},78%,46%)" stroke="${i===eventIndex?'#17243a':'none'}" stroke-width="2"><title>${esc(e.gate||e.type)} · ${ms(e.duration)} · ${fmt(e.amplitude)} Hz</title></rect>`})}for(let j=0;j<=5;j++){let t=end*j/5;svg+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle">${fmt(t*1000,4)}</text>`}if(branchIndex===0)D.operations.forEach(o=>{svg+=`<line x1="${X(o.start)}" x2="${X(o.start)}" y1="8" y2="${H-32}" stroke="#abb3aa" stroke-dasharray="3 4"/>`});svg+='</svg>';let e=es[eventIndex];return head('Pulse sequence','')+`<div class="toolbar"><label>Sequence</label><select id="branch">${D.branches.map((v,i)=>option(i,v.name,branchIndex)).join('')}</select><span class="mono muted">${es.length} events · ${ms(end)}</span></div><div class="circuit">${svg}</div><p class="note">Time in ms. Pulse height = amplitude (maximum ${fmt(max)} Hz); hue = RF phase. Delays appear as empty intervals, dashed lines mark logical operation boundaries.</p>`+section('Selected event',e?metrics([['Operation',e.gate||e.type],['Channel',e.channel||'all / delay'],['Duration',ms(e.duration)],['Amplitude',fmt(e.amplitude)+' Hz'],['Phase',fmt(e.phase*180/Math.PI)+'°'],['Carrier',fmt(e.carrier_offset)+' Hz']])+`<div class="toolbar"><button id="gotoHam">Inspect event Hamiltonian</button></div>`:empty('No event'))+`<details class="transition-detail"><summary>Pulse and delay log</summary>`+table(['#','Gate','Type','Species','Start / ms','Duration / ms','Amplitude / Hz','Phase / °','Carrier / Hz'],es.map((e,i)=>[i+1,e.gate||e.type,e.type,e.channel||'—',fmt(e.start*1000),fmt(e.duration*1000),fmt(e.amplitude),fmt(e.phase*180/Math.PI),fmt(e.carrier_offset)]),true)+`</details>`}
-function specView(){
-  return head('Spectroscopy','')+(D.readouts.length?D.readouts.map((a,i)=>{
-    const c=specControls[i];
-    return `<article class="channel-acquisition" aria-labelledby="channel-${i}"><div class="channel-heading"><h2 id="channel-${i}">${esc(a.channel)} spectrometer</h2><span class="mono muted">${fmt(a.sw*2)} Hz full bandwidth · ${fmt(a.meta.carrier_offset??0)} Hz carrier offset</span></div>
-      <div class="toolbar">
-        <label for="component-${i}">Component</label><select id="component-${i}">${['real','imaginary','magnitude','both'].map(x=>option(x,x,c.component)).join('')}</select>
-        <label for="units-${i}">Frequency axis</label><select id="units-${i}">${['hz','ppm'].map(x=>option(x,x,c.units)).join('')}</select>
-        <label for="phase-${i}">Spectrum phase / °</label><input id="phase-${i}" type="number" step="5" value="${c.phase}" style="width:75px">
-        <button id="csv-${i}">Recorded CSV ↓</button>
-      </div>
-      <p class="mono muted">${a.meta.excite?'90° Y readout · ':'Direct detection · '}${a.times.length} samples · ${fmt(a.times.at(-1)+a.dwell)} s acquisition</p>
-      ${a.alias_warning?`<p class="warning">${esc(a.alias_warning)}</p>`:''}
-      ${section('Free induction decay',acquisitionPlot(i,'fid'))}
-      ${section('Frequency spectrum',acquisitionPlot(i,'spectrum')+`<div class="legend">${swatch(palette[0],c.component==='magnitude'?'Magnitude':c.component==='imaginary'?'Imaginary / dispersion':'Real / absorption')}${c.component==='both'?swatch(palette[1],'Imaginary / dispersion'):''}</div>`)}
-      ${section('Readout interpretation',interpretation(a))}
-      <details class="transition-detail"><summary>Nominal transition details</summary>${transitionDetails(a)}</details>
-    </article>`;
-  }).join(''):empty('Pass a readout tuple or a dictionary of species readouts to dashboard().'));
-}
-
-function acquisitionPlot(i,kind){
-  const id=kind+'-'+i;
-  return `<div class="toolbar">${[['in','Zoom +'],['out','Zoom −'],['reset','Full range']].map(([act,label])=>`<button data-acq="${i}" data-kind="${kind}" data-zoom="${act}">${label}</button>`).join('')}</div>
-    <canvas id="${id}" class="plot"></canvas><p id="${id}Cursor" class="note mono">Hover to inspect samples. Zoom in, then drag to pan horizontally.</p>`;
-}
-
-function complexSeries(a,mode,phase=0){
-  const p=phase*Math.PI/180,re=a.re.map((v,i)=>v*Math.cos(p)+a.im[i]*Math.sin(p)),
-        im=a.im.map((v,i)=>v*Math.cos(p)-a.re[i]*Math.sin(p));
-  return mode==='both'?[{name:'Real',y:re},{name:'Imaginary',y:im}]:
-    [{name:mode,y:mode==='real'?re:mode==='imaginary'?im:re.map((v,i)=>Math.hypot(v,im[i]))}];
-}
-
-function specPlots(index){
-  const indices=index==null?D.readouts.map((_,i)=>i):[index];
-  for(const i of indices){
-    const a=D.readouts[i],c=specControls[i];
-    if(!a)continue;
-    plot('fid-'+i,a.times.map(v=>v*1000),complexSeries(a.fid,c.component),
-      {label:'Time / ms',zero:true,range:c.zoom.fid,onPan:r=>{c.zoom.fid=r;specPlots(i)}});
-    plot('spectrum-'+i,a[c.units],complexSeries(a.spectrum,c.component,c.phase),
-      {label:c.units==='hz'?'Offset / Hz':'Chemical shift / ppm',reverse:c.units==='ppm',
-        zero:true,range:c.zoom.spectrum,onPan:r=>{c.zoom.spectrum=r;specPlots(i)}});
+if (D) initialize(D);
+function initialize(D) {
+  const H = D.history, SS = D.system, n = SS.n, dim = SS.dim;
+  const labels = Array.from({length:dim},(_,i)=>i.toString(2).padStart(n,'0'));
+  const tabs = ['Overview','Quantum circuit','Pulse sequence','Spectroscopy','Quantum state','Hamiltonians','Tomography'];
+  const accents = ['var(--ch1)','var(--purple)','var(--amber)','var(--ch2)','var(--teal)','var(--ch3)','var(--green)'];
+  const channelColors = ['var(--ch1)','var(--ch2)','var(--ch3)','var(--ch4)','var(--ch5)'];
+  const channelColor = ch => channelColors[Math.max(0,SS.channels.indexOf(ch))%channelColors.length];
+  const color = p => p.operation==='rf'?channelColor(p.channel):p.operation==='gradient'?'var(--gradient)':'var(--delay)';
+  const available = k => Array.isArray(H[k]);
+  const has = k => available(k) && H[k].length>0;
+  const count = k => available(k)?H[k].length:null;
+  const pps = D.epsilon!==null;
+  let page='Overview', theme=D.theme||'dark', mode=pps?'effective':'physical',
+      matrixView=dim<=16?'3d':'heat', snapshot=D.reference?'reference':'final',
+      gateIndex=0,pulseIndex=0,hamIndex=0,hamSource=has('hamiltonian')?'event':'static',
+      hamTerm=hamSource==='event'?'H_total':'H_internal',hamPosition=.5,
+      scope=has('pulse')&&H.pulse.some(p=>p.section==='logic')?'logic':'all',
+      graphMode='amplitude',graphScale=1,graphCenter=null,acqIndex=0,
+      stateTablePage=0,pulseTablePage=0,gateTablePage=0;
+  const acqControls=D.readouts.map(a=>({component:'both',units:a.axis_is_ppm?'ppm':'hz',phase:0,zoom:{fid:null,spectrum:null}}));
+  const S=(x)=>String(x??'');
+  const esc=x=>S(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt=(x,d=4)=>typeof x!=='number'||!Number.isFinite(x)?'—':
+    x!==0&&(Math.abs(x)<.001||Math.abs(x)>=1e6)?x.toExponential(3):Number(x.toFixed(d)).toLocaleString('en-US',{maximumFractionDigits:d});
+  const ms=x=>x==null?'—':fmt(x*1e3,6)+' ms';
+  const mhz=x=>typeof x==='number'?(x/1e6).toFixed(9)+' MHz':'—';
+  const badge=(text,style='')=>'<span class="chip" '+style+'>'+esc(text)+'</span>';
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const bval=(v)=>v===null||v===undefined?'—':esc(v);
+  const secName=p=>({preparation:'PPS preparation',logic:'Gate implementation',observation:D.observation_end==null?'After observation marker':'Observation block',manual:'Other physical operations'}[p.section]||'Physical operation');
+  const gateName=i=>i==null||!has('gate')?'—':H.gate[i]?.name||'—';
+  const disabled=(ok,why)=>ok?'':' disabled title="'+esc(why)+'"';
+  const select=(id,opts,value,off=false)=>'<select id="'+id+'"'+disabled(!off,'Unavailable')+'>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(value)?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  const button=(label,action,ok=true,why='',cls='')=>'<button class="'+cls+'" '+disabled(ok,why)+(ok?' data-action="'+esc(action)+'"':'')+'>'+esc(label)+'</button>';
+  const link=(label,action)=>button(label,action,true,'','link');
+  const head=(title,desc,action='')=>'<div class="heading"><div><h1>'+esc(title)+'</h1><p class="lead">'+esc(desc)+'</p></div>'+action+'</div>';
+  const card=(title,content,action='',cls='')=>'<section class="card '+cls+'"><div class="cardhead"><h2>'+esc(title)+'</h2><div class="actions">'+action+'</div></div>'+content+'</section>';
+  const fact=(label,value)=>'<div><span class="label">'+esc(label)+'</span><b>'+esc(value)+'</b></div>';
+  const metric=(label,value,note)=>'<div class="metric"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="small">'+esc(note)+'</div></div>';
+  const table=(headers,rows,cls='')=>'<div class="tablewrap '+cls+'"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+  const row=(cols,attr='')=>'<tr '+attr+'>'+cols.map(x=>'<td>'+esc(x??'—')+'</td>').join('')+'</tr>';
+  const pick=(action,selected=false)=>'class="pick '+(selected?'active':'')+'" data-action="'+esc(action)+'" tabindex="0"';
+  const hint=(key,feature)=>'<div class="hint"><span class="notice-icon">ⓘ </span>Enable <code>nmr.HISTORY.'+key.toUpperCase()+'</code> before running the simulation to view '+esc(feature)+'.</div>';
+  function empty(title,message,code='') {
+    return '<div class="disabled-panel"><span class="unavailable">Unavailable</span><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p>'+(code?'<code>'+esc(code)+'</code>':'')+'</div>';
   }
-}
-
-function bindSpectroscopy(on){
-  D.readouts.forEach((a,i)=>{
-    const c=specControls[i];
-    on('component-'+i,'change',e=>{c.component=e.target.value;show('Spectroscopy')});
-    on('units-'+i,'change',e=>{c.units=e.target.value;c.zoom.spectrum=null;specPlots(i)});
-    on('phase-'+i,'change',e=>{const value=Number(e.target.value);c.phase=Number.isFinite(value)?value:0;specPlots(i)});
-    on('csv-'+i,'click',()=>{
-      for(const [name,header,x,z] of [['fid','time_s,real,imaginary',a.times,a.fid],
-        ['spectrum','offset_hz,real,imaginary',a.hz,a.spectrum]]){
-        const url=URL.createObjectURL(new Blob([header+'\n'+x.map((v,j)=>[v,z.re[j],z.im[j]].join(',')).join('\n')],{type:'text/csv'}));
-        const l=document.createElement('a');l.href=url;l.download=a.channel+'_'+(i+1)+'_'+name+'.csv';l.click();
-        setTimeout(()=>URL.revokeObjectURL(url),1000);
+  function missing(key,feature) {
+    if(available(key)) return empty(feature+' empty','Recording is enabled, but no matching events have been recorded yet. Run the corresponding operations first.');
+    return empty(feature+' unavailable','Enable '+key+' history before running the simulation to view '+feature+'.','history={nmr.HISTORY.'+key.toUpperCase()+': True}');
+  }
+  const noTomo=()=>empty('Tomographic density matrix unavailable','Supply the reconstructed physical density matrix returned by tomography(). It is not automatically acquired by the viewer.','tomography_result=sim.tomography(...)');
+  const noReadout=()=>empty('No acquired spectroscopy arrays','Pass the result returned by sim.readout() to dashboard().','readout=sim.readout(...)');
+  const ppsHint=()=>pps?'':'<div class="hint">Effective PPS state unavailable. Initialize or prepare a pseudo-pure state to establish ε.</div>';
+  function disabledStateLink(index,label='State after →'){
+    return button(label,'snapshot:'+index,index!=null&&has('state'),available('state')?'No matching state at this boundary':'Enable state history');
+  }
+  function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  function csv(rows,name){
+    saveBlob(new Blob([rows.map(r=>r.map(v=>'"'+S(v).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),name+'.csv');
+  }
+  function exportSVG(id,name){
+    const svg=el(id);if(!svg)return;
+    const clone=svg.cloneNode(true),vars=getComputedStyle(document.documentElement);
+    clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    let declarations=['--ink','--sub','--line','--paper','--surface','--grid','--ch1','--ch2','--ch3','--ch4','--ch5','--a','--gradient','--delay','--pos','--posdark','--poslight','--neg','--negdark','--neglight','--purple','--amber','--chart'].map(k=>k+':'+vars.getPropertyValue(k)).join(';');
+    clone.setAttribute('style',declarations+';font-family:system-ui;font-size:10px;fill:var(--sub);background:var(--paper)');
+    clone.querySelectorAll('text').forEach(t=>{if(!t.getAttribute('fill')&&!t.style.fill)t.setAttribute('fill','var(--sub)')});
+    const vb=svg.viewBox.baseVal;clone.setAttribute('width',String(vb.width));clone.setAttribute('height',String(vb.height));
+    saveBlob(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}),name+'.svg');
+  }
+  function representation(s,kind=mode){
+    let a=s.matrix;
+    if(kind==='physical')return a;
+    if(kind==='effective'&&!pps)return null;
+    const scale=kind==='effective'?D.epsilon:1;
+    return {re:a.re.map((r,i)=>r.map((v,j)=>(v-(i===j?1/dim:0))/scale+(kind==='effective'&&i===j?1/dim:0))),
+            im:a.im.map(r=>r.map(v=>v/scale))};
+  }
+  function norm(m){let q=0;for(let r of m.re)for(let v of r)q+=v*v;for(let r of m.im)for(let v of r)q+=v*v;return Math.sqrt(q)}
+  function vmax(m){let mx=0;for(let r of m.re)for(let v of r)mx=Math.max(mx,Math.abs(v));for(let r of m.im)for(let v of r)mx=Math.max(mx,Math.abs(v));return Math.max(mx,1e-15)}
+  function subtract(a,b){return {re:a.re.map((r,i)=>r.map((v,j)=>v-b.re[i][j])),im:a.im.map((r,i)=>r.map((v,j)=>v-b.im[i][j]))}}
+  function matrixCSV(m,name){const rows=[['row','column','real','imaginary']];for(let i=0;i<dim;i++)for(let j=0;j<dim;j++)rows.push([labels[i],labels[j],m.re[i][j],m.im[i][j]]);csv(rows,name)}
+  let matrixRegistry={};
+  function poly(points,fill,stroke='none') {return '<polygon points="'+points.map(x=>x.map(v=>v.toFixed(2)).join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width=".45"/>'}
+  function line(a,b,stroke='var(--grid)',sw=.7,dash=''){return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>'}
+  function txt(p,s,align='middle',size=10,fill='var(--sub)'){return '<text x="'+p[0]+'" y="'+p[1]+'" text-anchor="'+align+'" style="font-size:'+size+'px;fill:'+fill+'">'+esc(s)+'</text>'}
+  function matrix3(a,max,id,kind) {
+    const size=a.length, scale=96/size, Z=68, ox=175, oy=147;
+    const P=(x,y,z)=>[ox+(x-y)*scale,oy+(x+y-size)*scale*.44-z/max*Z];
+    let svg='<svg id="'+id+'" viewBox="0 0 350 245" role="img" aria-label="'+kind+' matrix signed 3D bars">';
+    svg+=poly([P(0,0,0),P(size,0,0),P(size,size,0),P(0,size,0)],'var(--chart)','var(--line)');
+    for(let k=0;k<=size;k++)svg+=line(P(k,0,0),P(k,size,0))+line(P(0,k,0),P(size,k,0));
+    for(const z of [-max,0,max]){let l=P(0,size,z),b=P(0,0,z),r=P(size,0,z);svg+=line(l,b,'var(--grid)',.8,z===0?'':'3 3')+line(b,r,'var(--grid)',.8,z===0?'':'3 3')+txt([l[0]-5,l[1]+3],fmt(z,3),'end',9)}
+    const cells=[];for(let i=0;i<size;i++)for(let j=0;j<size;j++)cells.push([i,j,a[i][j]]);
+    cells.sort((u,v)=>(u[0]+u[1])-(v[0]+v[1]));
+    for(const [i,j,v] of cells) {
+      if(v===0)continue;
+      let x=j+.14,y=i+.14,w=.72,z0=Math.min(0,v),z1=Math.max(0,v),p=v<0?['var(--neg)','var(--negdark)','var(--neglight)']:['var(--pos)','var(--posdark)','var(--poslight)'];
+      const A=P(x,y,z0),B=P(x+w,y,z0),C=P(x+w,y+w,z0),E=P(x,y+w,z0),aa=P(x,y,z1),b=P(x+w,y,z1),c=P(x+w,y+w,z1),e=P(x,y+w,z1);
+      svg+='<g><title>M['+labels[i]+','+labels[j]+'] = '+v.toExponential(9)+'</title>'+poly([E,C,c,e],p[0])+poly([B,C,c,b],p[1])+poly([aa,b,c,e],p[2],'var(--line)')+'</g>';
+    }
+    const step=Math.max(1,Math.ceil(size/8));
+    for(let k=0;k<size;k+=step){let p=P(k+.5,size+.14,0),q=P(size+.14,k+.5,0);svg+=txt([p[0]-5,p[1]+11],labels[k],'middle',size>4?8:10)+txt([q[0]+7,q[1]+11],labels[k],'middle',size>4?8:10)}
+    return svg+txt([82,228],'Column basis')+txt([268,228],'Row basis')+'</svg>';
+  }
+  function heat(a,max,id,kind){
+    let W=350,L=62,top=27,size=Math.min(250,dim*51),cell=size/dim,HH=top+size+25;
+    let svg='<svg id="'+id+'" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="'+kind+' matrix heatmap">';
+    const step=Math.max(1,Math.ceil(dim/10));
+    for(let i=0;i<dim;i++){
+      if(i%step===0)svg+=txt([L+(i+.5)*cell,top-7],labels[i],'middle',8)+txt([L-4,top+(i+.5)*cell+3],labels[i],'end',8);
+      for(let j=0;j<dim;j++){let v=a[i][j],r=Math.abs(v)/max;
+        svg+='<rect x="'+(L+j*cell)+'" y="'+(top+i*cell)+'" width="'+Math.max(.1,cell-.2)+'" height="'+Math.max(.1,cell-.2)+'" fill="'+(v<0?'var(--neg)':'var(--pos)')+'" opacity="'+(.045+.955*r)+'"><title>'+labels[i]+','+labels[j]+': '+v.toExponential(9)+'</title></rect>';
+        if(dim<=4)svg+=txt([L+(j+.5)*cell,top+(i+.5)*cell+3],fmt(v,3),'middle',9,r>.6?'var(--header)':'var(--ink)');
       }
+    }
+    return svg+txt([L+size/2,HH-3],'Column basis')+'</svg>';
+  }
+  function matrix(m,id,limit=null){
+    let max=limit??vmax(m);matrixRegistry[id]=m;
+    let renderer=matrixView==='3d'&&dim<=32?matrix3:heat;
+    return '<div class="matrixpair">'+['re','im'].map((k,i)=>'<div class="matrixpane"><h3>'+['Real','Imaginary'][i]+'</h3>'+renderer(m[k],max,id+'-'+k,k)+link('SVG','svg:'+id+'-'+k)+'</div>').join('')+'</div>'+
+           '<div class="legend"><span><i class="swatch" style="background:var(--pos)"></i>Positive</span><span><i class="swatch" style="background:var(--neg)"></i>Negative</span><span>Shared scale ±'+fmt(max,5)+'</span>'+link('Matrix CSV','matrixcsv:'+id)+'</div>';
+  }
+  function modeControls(){
+    return '<div class="controls"><div class="controlgroup"><label for="mode">Representation</label>'+select('mode',[['effective','Effective PPS',!pps],['physical','Physical ρ'],['deviation','Deviation Δρ']],mode)+'</div>'+matrixControls()+'</div>';
+  }
+  function matrixControls(){
+    return '<div class="row">'+(dim>32?'<span class="small-note">Large matrix: heatmap active.</span>':'')+button('3D bars','view:3d',dim<=32,'3-D bars disabled for dimensions above 32; use heatmap',matrixView==='3d'?'selected':'')+button('Heatmap','view:heat',true,'',matrixView==='heat'?'selected':'')+'</div>';
+  }
+  function diag(s,m){
+    const diag=m.re.map((r,i)=>r[i]),v=mode==='deviation'?null:s.diagnostics[mode],
+      valid=!!v?.valid,peak=Math.max(1e-15,...diag.map(Math.abs)),negative=diag.some(x=>x<0);
+    const title=valid?'Basis probabilities':mode==='deviation'?'Signed population deviation':'Diagonal entries (not validated probabilities)';
+    return '<h3>'+title+'</h3><div class="diag-bars">'+diag.map((d,i)=>'<div class="diag-row"><span class="mono">|'+labels[i]+'⟩</span><div class="diag-line"><span style="left:'+(negative?(d<0?50-50*Math.abs(d)/peak:50):0)+'%;width:'+(negative?50:100)*Math.abs(d)/peak+'%;background:'+(d<0?'var(--neg)':'var(--pos)')+'"></span></div><span class="mono">'+(valid?fmt(d*100,5)+'%':fmt(d,7))+'</span></div>').join('')+'</div>';
+  }
+  function diagnostics(s,m){
+    const v=mode==='deviation'?null:s.diagnostics[mode];
+    return '<div class="numerical-grid">'+fact('Trace',fmt(m.re.reduce((t,r,i)=>t+r[i],0),10))+fact('Frobenius norm',fmt(norm(m),9))+
+      (v?fact('Min. eigenvalue',fmt(v.min_eigenvalue,9))+fact('Hermiticity error',fmt(v.hermiticity,9))+fact('Trace error',fmt(v.trace_error,9))+fact('Purity',fmt(v.purity,9))+fact('Entropy / bits',fmt(v.entropy,7))+fact('Density validity',v.valid?'Valid (tolerance 10⁻⁸)':'Not physical at tolerance'):fact('Density validity','Deviation matrix'))+'</div>'+
+      (v&&!v.valid?'<div class="hint">This representation fails density-matrix validity checks. It is displayed without clipping or projecting onto a physical state.</div>':'');
+  }
+  function circuit(id){
+    if(!has('gate'))return missing('gate','Recorded quantum circuit');
+    const gates=H.gate,W=Math.max(460,142+Math.max(1,gates.length)*72),HH=42+Math.max(n,1)*49,L=122;
+    const y=i=>25+i*49,x=i=>L+35+i*72;
+    let svg='<div class="circuit-scroll"><svg id="'+id+'" width="'+W+'" height="'+HH+'" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="Recorded logical gate circuit">';
+    for(let i=0;i<n;i++){svg+=txt([8,y(i)+4],'q'+i+' · '+SS.spins[i].species,'start',12,channelColor(SS.spins[i].species));svg+=line([L,y(i)],[W-15,y(i)],'var(--line)',1.4)}
+    gates.forEach((g,i)=>{
+      const cx=x(i),name=g.name,rot=['RX','RY','RZ'].includes(name),target=Number(g.args[rot?1:0]),two=['CX','CZ'].includes(name),t=Number(g.args[1]),clr=two?'var(--purple)':rot?'var(--teal)':name==='H'?'var(--amber)':'var(--ch1)';
+      let item='<g class="circuit-gate" data-action="gate:'+i+'" tabindex="0"><title>'+esc(name+'('+g.args.join(', ')+') · '+ms(g.duration))+'</title>';
+      if(two&&target>=0&&target<n&&t>=0&&t<n){
+        item+=line([cx,y(target)],[cx,y(t)],clr,2)+'<circle cx="'+cx+'" cy="'+y(target)+'" r="5" fill="'+clr+'"/><circle cx="'+cx+'" cy="'+y(t)+'" r="15" fill="var(--surface)" stroke="'+clr+'" stroke-width="1.7"/>';
+        if(name==='CX')item+=line([cx-15,y(t)],[cx+15,y(t)],clr,1.7)+line([cx,y(t)-15],[cx,y(t)+15],clr,1.7);
+        else item+=txt([cx,y(t)+4],'Z','middle',13,clr);
+      }else if(Number.isInteger(target)&&target>=0&&target<n){
+        item+='<rect x="'+(cx-23)+'" y="'+(y(target)-17)+'" width="46" height="34" rx="4" fill="var(--surface)" stroke="'+clr+'" stroke-width="'+(i===gateIndex?2.1:1.3)+'"/>'+txt([cx,y(target)+(rot?-2:5)],name,'middle',13,clr);
+        if(rot)item+=txt([cx,y(target)+10],fmt(g.args[0],2),'middle',9);
+      }else {
+        item+='<rect x="'+(cx-24)+'" y="8" width="48" height="'+(HH-24)+'" rx="4" fill="var(--surface)" stroke="'+clr+'"/>'+txt([cx,HH/2],name,'middle',11,clr);
+      }
+      svg+=item+'</g>';
     });
+    return svg+'</svg></div><div class="small-note">Logical gate calls only; manual RF pulses, preparation and gradients are represented in the physical sequence.</div>';
+  }
+  function systemDetails(){
+    let spins=table(['Spin','Species','Shift / ppm','T₁ / s','T₂ / s','Reference / MHz','Offset / Hz','γ / rad s⁻¹ T⁻¹','Gate amp / Hz'],SS.spins.map((s,i)=>row(['q'+i,s.species,fmt(s.shift,6),fmt(s.T1),fmt(s.T2),(s.reference/1e6).toFixed(9),fmt(s.offset,6),fmt(s.gamma,4),fmt(s.gate_amplitude)])));
+    let couplings=SS.couplings.length?table(['Spin pair','J / Hz'],SS.couplings.map(c=>row(['q'+c.i+' – q'+c.j,fmt(c.hz,6)]))):'<p class="small-note">No scalar couplings configured.</p>';
+    return '<div class="facts">'+fact('B₀',fmt(SS.B0,5)+' T')+fact('Temperature',fmt(SS.T)+' K')+fact('Sample regions',SS.spatial)+fact('Hamiltonian dimension',dim+' × '+dim)+fact('B₀ inhomogeneity',fmt(SS.field_inhomogeneity)+' T')+fact('B₁ inhomogeneity',fmt(SS.rf_inhomogeneity*100,4)+'%')+fact('Receiver noise σ',fmt(SS.receiver_noise,6))+fact('Gradient',fmt(SS.gradient_strength)+' T/m · '+ms(SS.gradient_duration))+'</div><div class="divider"></div>'+spins+'<div class="divider"></div><h3>Scalar couplings</h3>'+couplings;
+  }
+  function historyBadges(){
+    return '<div class="history-status">'+['gate','pulse','state','hamiltonian'].map(k=>'<span class="pill '+(available(k)?'on':'off')+'">'+esc(k)+' · '+(available(k)?count(k):'disabled')+'</span>').join('')+'</div>';
+  }
+  function referenceLabel(){return D.reference?'Supplied reference state':'Current simulated state'}
+  function overview(){
+    const ref=D.reference||D.final,m=representation(ref),r=D.tomography?representation(D.tomography):null,shared=r?Math.max(vmax(m),vmax(r)):vmax(m);
+    let comp=modeControls()+ppsHint()+'<div class="tomo-compare"><div><h3>Tomographically reconstructed state</h3>'+(r?matrix(r,'overview-tomo',shared):noTomo())+'</div><div><h3>'+referenceLabel()+'</h3>'+matrix(m,'overview-reference',shared)+(D.reference_time!=null?'<p class="small-note">Reference at '+ms(D.reference_time)+'</p>':'')+'</div></div>';
+    if(r&&D.reference){
+      const diff=subtract(r,m);
+      comp+='<div class="mini-footer"><span class="kpi-inline">Frobenius residual <b>'+fmt(norm(diff),9)+'</b></span><span class="small">Compared to explicitly supplied reference</span>'+link('Tomography details →','tab:Tomography')+'</div>';
+    }else if(r)comp+='<div class="hint">Supply the physical reference density matrix as <code>rho=...</code> to calculate tomography reconstruction errors.</div>';
+    const hist=historyBadges()+'<div class="divider"></div><div class="facts">'+fact('Readout',D.readouts.length?D.readouts.length+' channel(s)':'Not supplied')+fact('Tomography',D.tomography?'Supplied':'Not supplied')+fact('PPS reference',pps?fmt(D.epsilon,8):'Not set')+fact('Simulation time',ms(D.elapsed))+'</div>';
+    return head('Simulation overview','Recorded physical experiment and supplied acquisitions.',
+        button('Inspect pulse graph →','tab:Pulse sequence',has('pulse'),'Enable pulse history and run physical operations'))+
+      '<div class="metrics">'+metric('Spin system',SS.n+' spin'+(SS.n===1?'':'s'),SS.channels.join(' / ')+' · '+dim+' × '+dim)+metric('Evolution',SS.mode,'Current simulation mode')+metric('PPS polarization',pps?fmt(D.epsilon,8):'Not set',pps?'Effective state available':'Physical state only')+metric('Experiment time',ms(D.elapsed),'Simulation clock')+'</div>'+
+      card('Density matrices',comp,D.tomography?badge('Tomography acquired'):'','accent-teal')+
+      '<div class="grid equal full"><div class="stack">'+card('Executed circuit',circuit('overview-circuit'),has('gate')?link('Inspect gates →','tab:Quantum circuit'):'','accent-purple')+card('History and acquisition availability',hist,'','accent-amber')+'</div><div class="stack">'+card('Spin system',systemDetails(),'','accent-blue')+'</div></div>'+
+      '<div class="grid equal full">'+(D.readouts.length?D.readouts.map((a,i)=>card('Spectrum · '+a.channel,spectrumMini(a,i),link('Spectroscopy →','acq:'+i),'accent-orange')).join(''):card('Spectroscopy',noReadout()))+'</div>';
+  }
+  function pages(total,which,idx,size=100){
+    const max=Math.max(0,Math.ceil(total/size)-1);
+    return '<div class="mini-footer"><span class="small">Rows '+(total?idx*size+1:0)+'–'+Math.min(total,(idx+1)*size)+' of '+total+'</span><div class="row">'+button('Previous','page:'+which+':-1',idx>0)+button('Next','page:'+which+':1',idx<max)+'</div></div>';
+  }
+  function gatePage(){
+    if(!has('gate'))return head('Quantum circuit','High-level gate calls recorded by the simulator.')+card('Gate circuit',missing('gate','Quantum circuit and gate inspector'));
+    let g=H.gate[gateIndex],linked=has('pulse')&&g.pulse_start!==null&&g.pulse_end!==null,p=linked?H.pulse.slice(g.pulse_start,g.pulse_end):[];
+    let rows=H.gate.slice(gateTablePage*100,(gateTablePage+1)*100).map((v,j)=>{let i=j+gateTablePage*100;return row([i+1,v.name,v.args.join(', '),fmt(v.start*1e3,7),fmt(v.end*1e3,7),ms(v.duration),v.pulse_start!=null&&v.pulse_end!=null?v.pulse_end-v.pulse_start:'—'],pick('gate:'+i,i===gateIndex))});
+    let links='<div class="row">'+button('Inspect pulse graph →','gatepulse',linked&&p.length>0,!available('pulse')?'Enable pulse history':'No matching recorded physical events')+disabledStateLink(g.state_before,'State before →')+disabledStateLink(g.state_after,'State after →')+'</div>';
+    if(!available('pulse'))links+=hint('pulse','the physical implementation of this gate');
+    else if(!linked)links+='<div class="hint">No matching pulse slice was recorded for this gate.</div>';
+    if(!available('state'))links+=hint('state','density matrices at gate boundaries');
+    else if(g.state_after==null)links+='<div class="hint">No unambiguous density snapshot matches this gate boundary.</div>';
+    return head('Quantum circuit','Recorded high-level gate calls and the physical sequences which implement them.')+
+      '<div class="grid"><div class="stack">'+card('Recorded gate circuit',circuit('gate-circuit'),link('Circuit SVG','svg:gate-circuit'),'accent-purple')+
+      card('Gate history',table(['#','Gate','Arguments','Start / ms','End / ms','Duration','Events'],rows)+pages(H.gate.length,'gate',gateTablePage),link('CSV','gatecsv'))+'</div><div class="stack">'+
+      card('Gate #'+(gateIndex+1)+' · '+g.name,'<div class="facts">'+fact('Arguments',g.args.join(', '))+fact('Start',ms(g.start))+fact('End',ms(g.end))+fact('Duration',ms(g.duration))+fact('RF pulses',linked?p.filter(x=>x.operation==='rf').length:'Not available')+fact('Free delays',linked?p.filter(x=>x.operation==='delay').length:'Not available')+'</div><div class="divider"></div>'+links,'','accent-purple')+
+      (linked&&p.length?card('Physical gate events',table(['Event','Target','Channel','Duration'],p.map((v,i)=>row([v.operation,v.target!=null?'q'+v.target:'—',v.channel,ms(v.duration)],pick('pulse:'+(g.pulse_start+i)))))):'')+'</div></div>';
+  }
+  function pulseScopes(){
+    const vals=[['all','Entire experiment']];
+    for(const key of ['preparation','logic','observation','manual']){
+      if(H.pulse.some(p=>p.section===key))vals.push([key,secName({section:key})]);
+    }
+    return vals;
+  }
+  function pulseList(){return H.pulse.map((p,i)=>[p,i]).filter(([p])=>scope==='all'||p.section===scope)}
+  function selectPulse(i){
+    if(!has('pulse')||!H.pulse[i])return;
+    pulseIndex=i;
+    if(!pulseList().some(([,j])=>j===i)){scope='all';graphScale=1;graphCenter=null}
+    pulseTablePage=Math.floor(pulseList().findIndex(([,j])=>j===i)/100);
+    show('Pulse sequence');
+  }
+  function bounds(){
+    const list=pulseList(),start0=list[0][0].start,end0=list.at(-1)[0].end,
+      full=Math.max(1e-12,end0-start0),span=full/graphScale,
+      center=graphCenter??(start0+end0)/2,start=clamp(center-span/2,start0,Math.max(start0,end0-span));
+    return {start0,end0,full,span,start,end:start+span};
+  }
+  function timeline(){
+    const list=pulseList();if(!list.length)return empty('No events in this range','Choose another sequence range.');
+    const {start0,span,start,end}=bounds();
+    const W=1100,L=151,R=1071,track=76,HH=54+track*(SS.channels.length+2),X=t=>L+(t-start)/span*(R-L);
+    const gradient=list.filter(([p])=>p.operation==='gradient').map(([p])=>p);
+    const gmax=Math.max(1e-15,...gradient.map(p=>Math.abs(p.strength)));
+    const tracks=[...SS.channels.map(ch=>({name:ch+' RF',kind:'rf',ch,c:channelColor(ch),values:list.filter(([p])=>p.operation==='rf'&&p.channel===ch).map(([p])=>p)})),
+      {name:'Gradient',kind:'gradient',c:'var(--gradient)'},{name:'Free evolution',kind:'delay',c:'var(--delay)'}];
+    let svg='<svg id="pulse-graph" class="plot" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="Physical pulse graph"><defs><clipPath id="trackclip"><rect x="'+L+'" y="0" width="'+(R-L)+'" height="'+(HH-34)+'"/></clipPath></defs>';
+    tracks.forEach((t,j)=>{
+      let limits=t.kind==='gradient'?[-gmax,gmax]:t.kind==='delay'?[0,1]:
+        graphMode==='phase'?[0,360]:graphMode==='frequency'?[-Math.max(1,...t.values.map(p=>Math.abs(p.carrier_reference_offset))),Math.max(1,...t.values.map(p=>Math.abs(p.carrier_reference_offset)))]:[0,Math.max(1,...t.values.map(p=>Math.abs(p.amplitude)))];
+      const [lo,hi]=limits,y=8+j*track,Y=v=>y+track-17-(v-lo)/(hi-lo||1)*(track-28),base=Y(0),
+        unit=t.kind==='gradient'?'T/m':t.kind==='delay'?'Intervals':graphMode==='phase'?'°':'Hz';
+      svg+='<rect x="'+L+'" y="'+y+'" width="'+(R-L)+'" height="'+(track-6)+'" fill="var(--paper)" stroke="var(--line)"/>'+txt([8,y+16],t.name,'start',13,t.c)+txt([8,y+32],unit,'start',10);
+      if(t.kind!=='delay')for(let val of [...new Set([lo,0,hi])])svg+=txt([L-8,Y(val)+3],fmt(val,4),'end',10)+line([L,Y(val)],[R,Y(val)],'var(--grid)',.7,val===0?'':'2 4');
+      svg+='<g clip-path="url(#trackclip)">';
+      for(const [p,i] of list){
+        if(p.operation!==t.kind||t.kind==='rf'&&p.channel!==t.ch||p.end<start||p.start>end)continue;
+        let x=X(p.start),x2=X(p.end),w=Math.max(1,x2-x),active=i===pulseIndex,fill=t.c,
+          val=t.kind==='gradient'?p.strength:t.kind==='delay'?1:graphMode==='phase'?p.phase_deg:graphMode==='frequency'?p.carrier_reference_offset:p.amplitude,
+          yy=t.kind==='delay'?y+19:Y(val),height=t.kind==='delay'?25:Math.max(1,Math.abs(yy-base)),
+          ttl=p.operation==='rf'?p.channel+' · intended q'+p.target+' · '+mhz(p.carrier_frequency)+' · ν₁ '+fmt(p.amplitude)+' Hz · φ '+fmt(p.phase_deg)+'°':p.operation+' · '+ms(p.duration);
+        if(t.kind==='rf'&&graphMode!=='amplitude'){
+          svg+='<rect data-action="pulse:'+i+'" class="rf-block" x="'+x+'" y="'+(y+1)+'" width="'+w+'" height="'+(track-8)+'" fill="'+fill+'" fill-opacity="'+(active?.26:.10)+'"><title>'+esc(ttl)+'</title></rect>'+line([x,yy],[Math.max(x+1,x2),yy],fill,active?3:2);
+        }else{
+          svg+='<rect data-action="pulse:'+i+'" class="rf-block" x="'+x+'" y="'+(t.kind==='delay'?yy:Math.min(yy,base))+'" width="'+w+'" height="'+height+'" rx=".6" fill="'+fill+'" fill-opacity="'+(t.kind==='delay'?.32:.9)+'" stroke="'+(active?'var(--ink)':fill)+'" stroke-width="'+(active?1.8:.35)+'"><title>'+esc(ttl)+'</title></rect>';
+        }
+        if(w>30&&t.kind==='rf')svg+=txt([x+w/2,y+13],'q'+p.target,'middle',10,'var(--ink)');
+        if(active)svg+=line([x,y+1],[x,y+track-7],'var(--ink)',1,'3 3');
+      }
+      svg+='</g>';
+    });
+    const micros=span<.001,factor=micros?1e6:1e3;
+    for(let i=0;i<=5;i++){const t=start+span*i/5;svg+=txt([X(t),HH-16],fmt((t-start0)*factor,6),'middle',10)}
+    return svg+txt([(L+R)/2,HH-2],'Time from range start ('+(micros?'μs':'ms')+')')+'</svg>';
+  }
+  function pulseInfo(p){
+    let details=p.operation==='rf'?'<div class="facts">'+fact('Channel',p.channel)+fact('Intended target','q'+p.target)+fact('Nominal RF ν₁',fmt(p.amplitude,6)+' Hz')+fact('Signed rotation',p.angle_deg==null?'Not specified':fmt(p.angle_deg,5)+'°')+fact('Applied phase',fmt(p.phase_deg,6)+'°')+fact('Carrier − target',fmt(p.carrier_offset,6)+' Hz')+fact('Signed carrier',mhz(p.carrier_frequency))+fact('Carrier magnitude',mhz(p.carrier_magnitude))+fact('Channel reference',mhz(p.channel_reference_frequency))+fact('Carrier − reference',fmt(p.carrier_reference_offset,6)+' Hz')+fact('Target resonance',mhz(p.target_resonance_frequency))+'</div><div class="band">Target identifies the intended frequency-selective spin, not a restriction of the RF Hamiltonian. All spins respond physically.</div>':
+      p.operation==='gradient'?'<div class="facts">'+fact('Gradient strength',fmt(p.strength,6)+' T/m')+fact('Gradient moment',fmt(p.strength*p.duration,8)+' T·s/m')+'</div>':'<p class="small">Free evolution without RF or gradient.</p>';
+    return '<div class="facts">'+fact('Operation',p.operation)+fact('Section',secName(p))+fact('Gate',gateName(p.gate_index))+fact('Start',ms(p.start))+fact('End',ms(p.end))+fact('Duration',ms(p.duration))+'</div><div class="divider"></div>'+details;
+  }
+  function pulsePage(){
+    if(!has('pulse'))return head('Pulse sequence','Actual RF fields, delays and gradients.')+card('Physical pulse graph',missing('pulse','Pulse graph and event history'));
+    let list=pulseList();if(!list.length){scope='all';list=pulseList()}
+    if(!list.some(([,i])=>i===pulseIndex))pulseIndex=list[0][1];
+    const p=H.pulse[pulseIndex],range=bounds(),graphNote={amplitude:'Nominal rectangular RF envelope in Hz; same-species spins share a channel. Zoom for exact short-pulse widths.',phase:'Applied phase in degrees; phase is defined only while RF is on.',frequency:'Signed carrier offset relative to each channel reference; absolute MHz is in the inspector.'}[graphMode];
+    const controls='<div class="row graph-toolbar"><div class="row"><label class="small">Sequence</label>'+select('scope',pulseScopes(),scope)+'<label class="small">RF trace</label>'+select('graphMode',[['amplitude','Amplitude / Hz'],['phase','Applied phase / °'],['frequency','Carrier offset / Hz']],graphMode)+'</div><div class="row">'+button('◀','pan:-0.5',graphScale>1)+button('Zoom +','zoom:2')+button('Zoom −','zoom:0.5',graphScale>1)+button('▶','pan:0.5',graphScale>1)+button('Fit selected event','fitpulse')+button('Reset','resetpulse')+'</div></div>';
+    let rows=list.slice(pulseTablePage*100,(pulseTablePage+1)*100).map(([v,i])=>row([i+1,v.operation,v.target==null?'—':'q'+v.target,v.channel,fmt(v.start*1e3,6),fmt(v.end*1e3,6),ms(v.duration),fmt(v.amplitude),fmt(v.phase_deg,5),v.carrier_frequency==null?'—':(v.carrier_frequency/1e6).toFixed(9),fmt(v.carrier_reference_offset,6)],pick('pulse:'+i,i===pulseIndex)));
+    const hLink=button('Hamiltonian →','ham:'+p.hamiltonian_index,has('hamiltonian')&&p.hamiltonian_index!=null,'Enable Hamiltonian history or no matching record');
+    const sLink=disabledStateLink(p.state_after);
+    let notes=(!available('gate')?hint('gate','gate association and gate-specific ranges'):'')+
+      (D.observation_start==null?'<div class="hint">Observation boundaries were not supplied. Untagged RF/gradient events are shown as other physical operations. Pass <code>observation_start</code> to label the range.</div>':'');
+    return head('Pulse sequence','Select a pulse, delay or gradient on the physical timeline.')+
+      card('Physical pulse graph',controls+notes+'<div class="graph-host">'+timeline()+'</div><div class="mini-footer"><span class="small">'+graphNote+'</span><span class="chip">'+fmt(graphScale,1)+'× · '+ms(range.span)+'</span></div>',link('Graph SVG','svg:pulse-graph'),'accent-amber')+
+      '<div class="grid full"><div class="stack">'+card('Physical event history',table(['#','Type','Target','Channel','Start / ms','End / ms','Duration','ν₁ / Hz','Phase / °','Carrier / MHz','Δ channel / Hz'],rows)+pages(list.length,'pulse',pulseTablePage),link('CSV','pulsecsv'))+'</div><div class="stack">'+
+      card('Selected event #'+(pulseIndex+1),pulseInfo(p)+'<div class="divider"></div><div class="row">'+sLink+hLink+'</div>'+(!available('state')?hint('state','density matrices after events'):p.state_after==null?'<div class="hint">No matching recorded density matrix for this event.</div>':'')+(!available('hamiltonian')?hint('hamiltonian','operation Hamiltonians'):p.hamiltonian_index==null?'<div class="hint">No matching Hamiltonian record for this pulse.</div>':''),'','accent-amber')+'</div></div>';
+  }
+  function currentSnapshot(){
+    if(snapshot==='reference'&&D.reference)return D.reference;
+    if(snapshot==='final')return D.final;
+    const i=Number(snapshot);
+    return has('state')&&Number.isInteger(i)&&H.state[i]?H.state[i].snapshot:(D.reference||D.final);
+  }
+  function snapshotLabel(){
+    if(snapshot==='reference')return 'Supplied reference';
+    if(snapshot==='final')return 'Current final state';
+    return has('state')&&H.state[+snapshot]?'Record '+snapshot+' · '+H.state[+snapshot].operation:'Current state';
+  }
+  function sphere(v,i,valid){
+    const [x,y,z]=v, cx=75,cy=72,r=52,px=cx+r*(.88*x-.48*y),py=cy-r*(z+.26*x+.26*y);
+    let svg='<svg viewBox="0 0 150 152" role="img" aria-label="Bloch vector spin '+i+'">'+
+      '<circle cx="75" cy="72" r="52" fill="var(--paper)" stroke="var(--line)"/><ellipse cx="75" cy="72" rx="52" ry="17" fill="none" stroke="var(--delay)" stroke-dasharray="3 3"/>'+
+      line([75,13],[75,132],'var(--delay)',.8)+line([25,99],[124,45],'var(--delay)',.8)+line([33,45],[118,99],'var(--delay)',.8)+txt([80,15],'z','start',10)+txt([127,44],'x','start',10)+txt([121,110],'y','start',10);
+    if(valid)svg+=line([cx,cy],[px,py],channelColor(SS.spins[i].species),2.6)+'<circle cx="'+px+'" cy="'+py+'" r="4" fill="'+channelColor(SS.spins[i].species)+'"/>';
+    svg+='</svg>';
+    return '<div class="sphere-cell"><h3>q'+i+' · '+esc(SS.spins[i].species)+'</h3>'+(valid?svg:'<p class="small-note">Nonphysical state: vector shown numerically only.</p>')+'<div class="mono">('+v.map(a=>fmt(a,7)).join(', ')+')</div></div>';
+  }
+  function statePage(){
+    const s=currentSnapshot(),m=representation(s),historyRecord=has('state')&&!['reference','final'].includes(snapshot)?H.state[+snapshot]:null;
+    const opts=[...(D.reference?[['reference','Supplied reference']]:[]),['final','Current final state'],...(has('state')?H.state.map((v,i)=>[i,i+' · '+v.operation+' · '+ms(v.time)]):[])];
+    const histNotice=!available('state')?hint('state','intermediate density matrices'):!has('state')?'<div class="hint">State history is enabled but contains no snapshots.</div>':'';
+    const preparation=historyRecord&&(historyRecord.source==='prepare'||historyRecord.operation==='thermal');
+    let total=dim*dim,start=stateTablePage*100,end=Math.min(total,start+100),rows=[];
+    for(let k=start;k<end;k++){let i=Math.floor(k/dim),j=k%dim;rows.push(row([labels[i],labels[j],fmt(m.re[i][j],9),fmt(m.im[i][j],9)]))}
+    let valid=mode!=='deviation'&&!!s.diagnostics[mode]?.valid;
+    let bloch=mode==='deviation'?empty('Bloch sphere unavailable for Δρ','Choose a density-matrix representation.'):
+      '<div class="sphere-grid">'+s.bloch[mode].map((v,i)=>sphere(v,i,valid)).join('')+'</div>';
+    return head('Quantum state','Inspect recorded ensemble density matrices in physical, deviation or effective PPS representations.')+
+      '<div class="grid"><div class="stack">'+card('Density matrix','<div class="controlgroup snapshot-controls"><label for="snapshot">Snapshot</label>'+select('snapshot',opts,snapshot)+'</div>'+histNotice+modeControls()+ppsHint()+(mode==='effective'&&preparation?'<div class="hint">This snapshot precedes completion of PPS preparation. The displayed rescaling uses the final PPS polarization, not a physical logical-state preparation at this time.</div>':'')+matrix(m,'state-matrix')+'<div class="divider"></div>'+diag(s,m),'','accent-teal')+
+      card('Single-spin Bloch vectors',bloch,'','accent-teal')+'</div><div class="stack">'+card('State diagnostics','<div class="facts">'+fact('Snapshot',snapshotLabel())+fact('Time',historyRecord?ms(historyRecord.time):snapshot==='reference'?ms(D.reference_time):ms(D.elapsed))+fact('Representation',mode)+fact('ε',pps?fmt(D.epsilon,8):'Unavailable')+'</div><div class="divider"></div>'+diagnostics(s,m))+
+      card('Numerical matrix entries',table(['Row','Column','Re','Im'],rows)+pages(total,'state',stateTablePage),link('CSV','matrixcsv:state-matrix'))+'</div></div>';
+  }
+  function hamPage(){
+    if(!has('hamiltonian'))hamSource='static';
+    const h=has('hamiltonian')?H.hamiltonian[hamIndex]:null,source=hamSource==='event'&&h?h.first:D.static;
+    if(!source[hamTerm])hamTerm=source.H_total?'H_total':'H_internal';
+    let m=source[hamTerm];
+    if(hamSource==='event'&&h){
+      const a=h.first[hamTerm],b=h.last[hamTerm],
+        s=h.z_first===h.z_last?0:hamPosition;
+      m={re:a.re.map((r,i)=>r.map((v,j)=>(1-s)*v+s*b.re[i][j])),im:a.im.map((r,i)=>r.map((v,j)=>(1-s)*v+s*b.im[i][j]))};
+    }
+    let sourceControl=select('hamSource',[['static','Static system'],['event','Recorded operation',!has('hamiltonian')]],hamSource);
+    const inspect=h?'<div class="controlgroup snapshot-controls"><label for="hamEvent">Event</label>'+select('hamEvent',H.hamiltonian.map((v,i)=>[i,(i+1)+' · '+v.operation+' · '+ms(v.duration)]),hamIndex)+'</div><div class="divider"></div>'+pulseInfo(h)+'<div class="divider"></div><div class="row">'+button('Pulse event →','pulse:'+h.pulse_index,has('pulse')&&h.pulse_index!=null,'Enable pulse history or no matching event')+disabledStateLink(h.state_after)+'</div>'+(!available('pulse')?hint('pulse','pulse graph and pulse metadata linkage'):'')+(!available('state')?hint('state','density matrix at the operation boundary'):''):missing('hamiltonian','Operation Hamiltonians and spatial inspection');
+    return head('Hamiltonians','System and operation Hamiltonians in angular frequency (rad s⁻¹).')+
+      '<div class="grid"><div class="stack">'+card('Hamiltonian matrix','<div class="controls"><div class="controlgroup"><label>Source</label>'+sourceControl+'</div><div class="controlgroup"><label>Term</label>'+select('hamTerm',Object.keys(source).map(k=>[k,k]),hamTerm)+'</div>'+matrixControls()+'</div>'+matrix(m,'ham-matrix')+
+      ((hamSource==='event'&&h)?'<div class="divider"></div><div class="facts">'+fact('Recorded first position',fmt(h.z_first*1e3,7)+' mm')+fact('Recorded last position',fmt(h.z_last*1e3,7)+' mm')+'</div><label class="small" for="z">Sample position: '+fmt(((1-hamPosition)*h.z_first+hamPosition*h.z_last)*1e3,7)+' mm</label><input id="z" class="slider" type="range" min="0" max="1" step=".01" value="'+hamPosition+'" '+disabled(h.z_first!==h.z_last,'Single spatial point')+'><p class="small-note">Linear interpolation of stored endpoint matrices for the current linear spatial model.</p>':'<p class="small-note">Nominal static spin-system Hamiltonian.</p>')+
+      '<div class="band">H_total is the coherent evolution term in the RF carrier or internal frame, as applicable. Relaxation and frame transformations are separate from this matrix.</div>','','accent-purple')+
+      card('Internal Hamiltonian energy levels',table(['Level','Eigenvalue / Hz'],D.energy_levels_hz.slice(0,1000).map((v,i)=>row([i,fmt(v,9)])))+(D.energy_levels_hz.length>1000?'<p class="small-note">First 1000 levels shown.</p>':''))+'</div><div class="stack">'+card('Recorded event',inspect,'','accent-purple')+'</div></div>';
+  }
+  function tomoPage(){
+    if(!D.tomography)return head('Tomography','Explicitly supplied quantum state tomography.')+card('Reconstructed density matrix',noTomo());
+    const r=representation(D.tomography),ref=D.reference?representation(D.reference):null;
+    const common=ref?Math.max(vmax(r),vmax(ref)):vmax(r);
+    let content=head('Tomography','Reconstruction supplied explicitly from simulator.tomography(); no tomography history is recorded.')+modeControls()+ppsHint()+
+      '<div class="grid equal">'+card('Tomographic reconstruction',matrix(r,'tomo-reconstructed',common)+'<div class="divider"></div>'+diagnostics(D.tomography,r),'','accent-teal')+
+      card('Simulated reference',ref?matrix(ref,'tomo-reference',common)+'<div class="divider"></div>'+diagnostics(D.reference,ref):
+      empty('Comparison reference unavailable','Pass the saved physical state from the time of tomography for a quantitative comparison.','rho=rho_before_observation'),'','accent-blue')+'</div>';
+    if(ref){
+      const diff=subtract(r,ref),physicalDifference=subtract(D.tomography.matrix,D.reference.matrix),dev=representation(D.reference,'deviation'),denom=norm(dev),rel=denom>1e-15?norm(physicalDifference)/denom:null;
+      content+='<div class="grid full"><div class="stack">'+card('Reconstruction residual',matrix(diff,'tomo-residual'),'','accent-orange')+'</div><div class="stack">'+card('Reconstruction error','<div class="facts">'+fact('Frobenius residual',fmt(norm(diff),9))+fact('Relative deviation error',rel==null?'Undefined':fmt(rel*100,7)+'%')+fact('Physical Frobenius residual',fmt(norm(physicalDifference),9))+fact('Representation',mode)+'</div><div class="band">Residual = reconstructed − supplied simulated reference. Relative deviation error is normalized by the reference deviation from the maximally mixed state.</div>')+'</div></div>';
+    }
+    return content;
+  }
+  function arrayRange(x){let min=Infinity,max=-Infinity;for(let v of x){min=Math.min(min,v);max=Math.max(max,v)}if(min===max){const pad=Math.max(1e-12,Math.abs(min)*.05,1);min-=pad;max+=pad}return [min,max]}
+  function phaseSeries(m,deg,component){
+    const ph=deg*Math.PI/180,c=Math.cos(ph),s=Math.sin(ph),re=m.re.map((v,i)=>v*c+m.im[i]*s),im=m.im.map((v,i)=>v*c-m.re[i]*s);
+    if(component==='magnitude')return [re.map((v,i)=>Math.hypot(v,im[i]))];
+    if(component==='real')return [re];if(component==='imaginary')return [im];return [re,im];
+  }
+  // Retain extrema within screen buckets instead of dropping narrow spectral peaks.
+  function reducedPoints(x,y,lo,hi,maxDraw=1800){
+    const valid=[];for(let i=0;i<x.length;i++)if(x[i]>=lo&&x[i]<=hi)valid.push(i);
+    if(valid.length<=maxDraw)return valid;
+    const out=[],step=Math.ceil(valid.length/(maxDraw/2));
+    for(let j=0;j<valid.length;j+=step){let k0=valid[j],mn=k0,mx=k0;
+      for(let k=j+1;k<Math.min(valid.length,j+step);k++){let i=valid[k];if(y[i]<y[mn])mn=i;if(y[i]>y[mx])mx=i}
+      if(mn===mx)out.push(mn);else out.push(Math.min(mn,mx),Math.max(mn,mx));}
+    return out;
+  }
+  function plot(a,kind,control,id,compact=false){
+    let x=kind==='fid'?a.t.map(v=>v*1e3):a[control.units],m=kind==='fid'?a.fid:a.spectrum,
+        ys=phaseSeries(m,kind==='spectrum'?control.phase:0,control.component),
+        full=arrayRange(x),range=control.zoom?.[kind]||full,[lo,hi]=range;
+    if(!(hi>lo)){[lo,hi]=full}
+    const reverse=kind==='spectrum'&&control.units==='ppm',
+      W=620,HH=compact?190:260,L=68,R=W-16,T=16,B=HH-35,
+      X=v=>reverse?R-(v-lo)/(hi-lo)*(R-L):L+(v-lo)/(hi-lo)*(R-L);
+    let scale=1e-30;
+    for(const y of ys)for(let i=0;i<x.length;i++)if(x[i]>=lo&&x[i]<=hi)scale=Math.max(scale,Math.abs(y[i]));
+    if(scale===1e-30)scale=1;
+    const magnitude=control.component==='magnitude',vmin=magnitude?0:-scale,vmaxY=scale,
+      Y=v=>B-(v-vmin)/(vmaxY-vmin)*(B-T),unit=kind==='fid'?'Time (ms)':control.units==='ppm'?'Chemical shift (ppm)':'Frequency offset (Hz)';
+    let svg='<svg id="'+id+'" class="spectral-svg" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="'+esc(a.channel+' '+kind)+'" data-plot="'+kind+'"><defs><clipPath id="'+id+'-clip"><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'"/></clipPath></defs><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'" fill="var(--paper)" stroke="var(--line)"/>';
+    for(let k=0;k<=4;k++){let v=vmin+(vmaxY-vmin)*k/4;svg+=line([L,Y(v)],[R,Y(v)],v===0?'var(--delay)':'var(--grid)',.75)+txt([L-5,Y(v)+3],fmt(v,3),'end',10);
+      let f=lo+(hi-lo)*k/4;svg+=txt([X(f),B+15],fmt(f,4),'middle',10)}
+    svg+='<g clip-path="url(#'+id+'-clip)">';
+    ys.forEach((lineData,j)=>{
+      const idx=reducedPoints(x,lineData,lo,hi);if(!idx.length)return;
+      const points=idx.map(i=>X(x[i]).toFixed(2)+','+Y(lineData[i]).toFixed(2)).join(' ');
+      svg+='<polyline points="'+points+'" fill="none" stroke="'+(j?'var(--delay)':channelColor(a.channel))+'" stroke-width="'+(j?.9:1.5)+'" stroke-linejoin="round"/>';
+      if(idx.length===1)svg+='<circle cx="'+X(x[idx[0]])+'" cy="'+Y(lineData[idx[0]])+'" r="2" fill="'+channelColor(a.channel)+'"/>';
+    });
+    svg+='</g>'+txt([(L+R)/2,HH-4],unit,'middle',10)+'</svg>';
+    if(!compact)plotRegistry[id]={x,ys,lo,hi,full,W,L,R,T,B,reverse,kind};
+    return svg;
+  }
+  let plotRegistry={};
+  function spectrumMini(a,i){
+    const controls={component:'both',units:'hz',phase:0,zoom:{}};
+    return '<div class="plotframe">'+plot(a,'spectrum',controls,'overview-spectrum-'+i,true)+'</div><div class="legend"><span><i class="swatch" style="background:'+channelColor(a.channel)+'"></i>Real</span><span><i class="swatch" style="background:var(--delay)"></i>Imaginary</span></div>';
+  }
+  function acquisitionPlot(a,kind,c,id){
+    return '<div class="row">'+button('Zoom +','speczoom:'+kind+':2')+button('Zoom −','speczoom:'+kind+':0.5')+button('Full range','specreset:'+kind)+link('SVG','svg:'+id)+'</div><div class="plotframe">'+plot(a,kind,c,id)+'</div><div class="small-note mono" id="'+id+'-cursor">Hover for samples; drag horizontally when zoomed.</div>';
+  }
+  function specPage(){
+    if(!D.readouts.length)return head('Spectroscopy','Explicitly supplied acquisition arrays.')+card('Spectrometer results',noReadout());
+    let a=D.readouts[acqIndex],c=acqControls[acqIndex];
+    const peaks=a.peaks.length?table(['Frequency / Hz','Shift / ppm','Magnitude','Re','Im','Phase / °'],a.peaks.map(p=>row([fmt(p.hz,6),fmt(p.ppm,7),fmt(p.magnitude,7),fmt(p.re,7),fmt(p.im,7),fmt(p.phase_deg,3)]))):'<div class="zero-note">No interior FFT peak was identified by the prominence filter. Inspect the complete spectrum; flat or unresolved signals need not have a detectable maximum.</div>';
+    const nominal=table(['Spin','Transition','Nominal Hz','Initial Re','Initial Im','Status'],a.transitions.map(p=>row(['q'+p.spin,p.a+' ↔ '+p.b,fmt(p.hz,7),fmt(p.re,9),fmt(p.im,9),[p.outside?'Outside bandwidth':'',p.overlap?'Potential overlap':''].filter(Boolean).join('; ')||'Nominal'])));
+    let phaseLabel=c.component==='magnitude'?'Magnitude is independent of phase correction.':'Phase is applied only to the supplied spectrum.';
+    return head('Spectroscopy','Channel-wise FIDs and spectra supplied explicitly to the viewer.')+
+      '<div class="controls"><div class="row">'+D.readouts.map((q,i)=>button(q.channel,'acq:'+i,true,'',i===acqIndex?'selected':'')).join('')+'</div><div class="spec-controls"><label class="small">Component</label>'+select('component',[['both','Real + imaginary'],['real','Real'],['imaginary','Imaginary'],['magnitude','Magnitude']],c.component)+'<label class="small">Frequency axis</label>'+select('frequency',[['hz','Hz'],['ppm','ppm']],c.units)+'<label class="small" for="phase">Extra phase / °</label><input id="phase" type="number" step="5" value="'+c.phase+'">'+button('FID CSV','fidcsv')+button('Spectrum CSV','speccsv')+'</div></div>'+
+      card(a.channel+' acquisition','<div class="grid equal"><div><h3>Free induction decay</h3>'+acquisitionPlot(a,'fid',c,'fid-plot')+'</div><div><h3>Frequency spectrum</h3>'+acquisitionPlot(a,'spectrum',c,'spec-plot')+'</div></div><div class="legend"><span><i class="swatch" style="background:'+channelColor(a.channel)+'"></i>'+esc(c.component==='both'?'Real':c.component)+'</span>'+(c.component==='both'?'<span><i class="swatch" style="background:var(--delay)"></i>Imaginary</span>':'')+'</div><p class="small-note">'+phaseLabel+' CSV exports preserve the original supplied arrays.</p>','','accent-orange')+
+      '<div class="grid full"><div class="stack">'+card('FFT peak candidates',peaks+'<p class="small-note">Peaks extracted from the supplied magnitude spectrum; not calibrated populations or unique transition assignments. Listed phase and complex amplitudes are from the original supplied FFT.</p>')+
+      card('Nominal transition interpretation',nominal+'<div class="band">Nominal lines are based on the spin-system Hamiltonian. '+(a.coherences_supplied?'Initial coherences come from the supplied acquisition density matrix.':'Initial coherences unavailable; supply acquisition_rho to display them.')+' Spatial inhomogeneity, overlap and noise may shift or broaden measured peaks.</div>')+'</div><div class="stack">'+card('Acquisition parameters','<div class="facts">'+fact('Time-domain points',a.t.length)+fact('FFT points',a.hz.length)+fact('Dwell',a.dwell==null?'Unknown':fmt(a.dwell*1e6,5)+' μs')+fact('Full bandwidth',a.nyquist==null?'Unknown':fmt(2*a.nyquist,5)+' Hz')+fact('Nominal resolution',a.resolution==null?'Unknown':fmt(a.resolution,5)+' Hz')+fact('Receiver offset',fmt(a.carrier_offset,5)+' Hz')+fact('Passed phase',fmt(a.phase*180/Math.PI,3)+'°')+fact('Extra phase',fmt(c.phase,3)+'°')+'</div>'+(a.alias_warning?'<div class="hint">Some nominal transitions fall outside the acquisition bandwidth; aliasing is possible.</div>':''))+'</div></div>';
+  }
+  function setTheme(value){
+    theme=value;document.documentElement.dataset.theme=theme;
+    el('theme').innerHTML='<span class="theme-icon">'+(theme==='dark'?'☀':'◐')+'</span> '+(theme==='dark'?'Light mode':'Dark mode');
+  }
+  window.toggleTheme=()=>setTheme(theme==='dark'?'light':'dark');
+  function nearest(x,v){
+    if(x.length<2)return 0;
+    // Readout arrays are monotonic; ppm can reverse the sign of their direction.
+    const ascending=x[0]<=x.at(-1);let lo=0,hi=x.length-1;
+    while(hi-lo>1){let m=(lo+hi)>>1;if((x[m]<v)===ascending)lo=m;else hi=m}
+    return Math.abs(x[lo]-v)<=Math.abs(x[hi]-v)?lo:hi;
+  }
+  function bindPlot(id){
+    const svg=el(id),reg=plotRegistry[id];if(!svg||!reg)return;
+    const pixel=e=>{const r=svg.getBoundingClientRect();return (e.clientX-r.left)/r.width*reg.W};
+    const physical=x=>reg.lo+(reg.reverse?(reg.R-x):(x-reg.L))/(reg.R-reg.L)*(reg.hi-reg.lo);
+    let down=null;
+    svg.addEventListener('pointermove',e=>{
+      let px=clamp(pixel(e),reg.L,reg.R),v=physical(px),i=nearest(reg.x,v);
+      const cursor=el(id+'-cursor');
+      if(cursor)cursor.textContent='x = '+fmt(reg.x[i],8)+' · '+reg.ys.map((y,k)=>(reg.ys.length===2?(k?'Im ':'Re '):'Value ')+fmt(y[i],9)).join(' · ');
+    });
+    svg.addEventListener('pointerdown',e=>{if(acqControls[acqIndex].zoom[reg.kind]){down=pixel(e);svg.setPointerCapture?.(e.pointerId)}});
+    svg.addEventListener('pointerup',e=>{
+      if(down==null)return;const delta=physical(down)-physical(pixel(e));down=null;
+      let width=reg.hi-reg.lo,lo=clamp(reg.lo+delta,reg.full[0],Math.max(reg.full[0],reg.full[1]-width));
+      acqControls[acqIndex].zoom[reg.kind]=[lo,lo+width];show(page);
+    });
+    svg.addEventListener('pointercancel',()=>down=null);
+  }
+  function handle(action){
+    const [key,...rest]=action.split(':'),v=rest[0],i=Number(v);
+    switch(key){
+      case 'tab':show(rest.join(':'));return;
+      case 'view':matrixView=v;break;
+      case 'gate':gateIndex=i;gateTablePage=Math.floor(i/100);show('Quantum circuit');return;
+      case 'pulse':selectPulse(i);return;
+      case 'snapshot':if(v==='null'||!has('state')||!H.state[i])return;snapshot=String(i);stateTablePage=0;show('Quantum state');return;
+      case 'ham':if(!has('hamiltonian')||!H.hamiltonian[i])return;hamIndex=i;hamSource='event';hamTerm='H_total';show('Hamiltonians');return;
+      case 'gatepulse':{
+        const g=H.gate[gateIndex];if(g.pulse_start==null||g.pulse_start===g.pulse_end)return;
+        scope='logic';graphScale=1;graphCenter=null;selectPulse(g.pulse_start);return;
+      }
+      case 'acq':acqIndex=i;show('Spectroscopy');return;
+      case 'zoom':{
+        const b=bounds(),p=H.pulse[pulseIndex];graphScale=clamp(graphScale*i,1,1e6);
+        if(graphCenter==null)graphCenter=(p.start+p.end)/2;break;
+      }
+      case 'pan':{
+        const b=bounds(),half=b.span/2;graphCenter=clamp((b.start+b.end)/2+i*b.span,b.start0+half,Math.max(b.start0+half,b.end0-half));break;
+      }
+      case 'fitpulse':{
+        const list=pulseList();if(!list.some(([,j])=>j===pulseIndex))scope='all';
+        const b=bounds(),p=H.pulse[pulseIndex];
+        graphScale=clamp(b.full/Math.max(1e-12,p.duration*3),1,1e6);graphCenter=(p.start+p.end)/2;break;
+      }
+      case 'resetpulse':graphScale=1;graphCenter=null;break;
+      case 'page':{
+        const d=Number(rest[1]);if(v==='gate')gateTablePage=clamp(gateTablePage+d,0,Math.max(0,Math.ceil(H.gate.length/100)-1));
+        if(v==='pulse')pulseTablePage=clamp(pulseTablePage+d,0,Math.max(0,Math.ceil(pulseList().length/100)-1));
+        if(v==='state')stateTablePage=clamp(stateTablePage+d,0,Math.max(0,Math.ceil(dim*dim/100)-1));break;
+      }
+      case 'speczoom':{
+        const c=acqControls[acqIndex],a=D.readouts[acqIndex],kind=v,x=kind==='fid'?a.t.map(t=>t*1e3):a[c.units],full=arrayRange(x),r=c.zoom[kind]||full,m=(r[0]+r[1])/2,width=Math.min(full[1]-full[0],(r[1]-r[0])/Number(rest[1]));
+        let lo=clamp(m-width/2,full[0],full[1]-width);c.zoom[kind]=[lo,lo+width];break;
+      }
+      case 'specreset':acqControls[acqIndex].zoom[v]=null;break;
+      case 'svg':exportSVG(v,v);return;
+      case 'matrixcsv':if(matrixRegistry[v])matrixCSV(matrixRegistry[v],v);return;
+      case 'gatecsv':{
+        const rows=[['index','gate','args','start_s','end_s','duration_s','pulse_start','pulse_end']];
+        H.gate.forEach((g,j)=>rows.push([j,g.name,JSON.stringify(g.args),g.start,g.end,g.duration,g.pulse_start,g.pulse_end]));
+        csv(rows,'gate-history');return;
+      }
+      case 'pulsecsv':{
+        const keys=['operation','section','gate_index','start','end','duration','target','channel','angle','angle_deg','amplitude','phase','phase_deg','carrier_frequency','carrier_offset','channel_reference_frequency','carrier_reference_offset','target_resonance_frequency','strength'];
+        const units={start:'start_s',end:'end_s',duration:'duration_s',angle:'angle_rad',amplitude:'amplitude_hz',phase:'phase_rad',carrier_frequency:'signed_carrier_hz',carrier_offset:'carrier_minus_target_hz',channel_reference_frequency:'channel_reference_hz',carrier_reference_offset:'carrier_minus_reference_hz',target_resonance_frequency:'target_resonance_hz',strength:'gradient_strength_T_per_m'};
+        csv([['event_index',...keys.map(k=>units[k]||k)],...pulseList().map(([p,j])=>[j,...keys.map(k=>p[k])])],'pulse-history');return;
+      }
+      case 'fidcsv':{
+        let a=D.readouts[acqIndex];csv([['time_s','real','imaginary'],...a.t.map((t,j)=>[t,a.fid.re[j],a.fid.im[j]])],a.channel+'-FID');return;
+      }
+      case 'speccsv':{
+        let a=D.readouts[acqIndex];csv([['offset_hz','ppm','real','imaginary'],...a.hz.map((f,j)=>[f,a.ppm[j],a.spectrum.re[j],a.spectrum.im[j]])],a.channel+'-spectrum');return;
+      }
+      default:return;
+    }
+    show(page);
+  }
+  function bind(id,fn){const element=el(id);if(element)element.addEventListener('change',e=>{fn(e.target.value);show(page)})}
+  function show(t){
+    page=t;matrixRegistry={};plotRegistry={};
+    const needs={'Quantum circuit':!has('gate'),'Pulse sequence':!has('pulse'),'Spectroscopy':!D.readouts.length,'Tomography':!D.tomography};
+    document.querySelectorAll('#nav button').forEach(b=>{
+      b.classList.toggle('active',b.dataset.tab===t);b.classList.toggle('tab-unavailable',!!needs[b.dataset.tab]);b.setAttribute('aria-current',b.dataset.tab===t?'page':'false');
+    });
+    el('main').innerHTML=({Overview:overview,'Quantum circuit':gatePage,'Pulse sequence':pulsePage,Spectroscopy:specPage,'Quantum state':statePage,Hamiltonians:hamPage,Tomography:tomoPage}[t])();
+    bind('mode',v=>{mode=v;stateTablePage=0});bind('snapshot',v=>{snapshot=v;stateTablePage=0});
+    bind('scope',v=>{scope=v;graphScale=1;graphCenter=null;pulseTablePage=0;pulseIndex=pulseList()[0]?.[1]??0});
+    bind('graphMode',v=>graphMode=v);bind('hamSource',v=>{hamSource=v;hamTerm=v==='event'?'H_total':'H_internal'});bind('hamEvent',v=>{hamIndex=+v;hamSource='event';hamTerm='H_total'});
+    bind('hamTerm',v=>hamTerm=v);bind('z',v=>hamPosition=+v);
+    bind('component',v=>acqControls[acqIndex].component=v);
+    bind('frequency',v=>{acqControls[acqIndex].units=v;acqControls[acqIndex].zoom.spectrum=null});
+    bind('phase',v=>acqControls[acqIndex].phase=Number.isFinite(Number(v))?Number(v):0);
+    if(t==='Spectroscopy'&&D.readouts.length){bindPlot('fid-plot');bindPlot('spec-plot')}
+  }
+  document.addEventListener('click',e=>{
+    const target=e.target.closest('[data-action]');if(!target||target.disabled)return;
+    handle(target.dataset.action);
   });
-  document.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{
-    const i=Number(b.dataset.acq),k=b.dataset.kind,v=b.dataset.zoom,a=D.readouts[i],c=specControls[i];
-    const x=k==='fid'?a.times.map(q=>q*1000):a[c.units],
-      full=[Math.min(x[0],x.at(-1)),Math.max(x[0],x.at(-1))],
-      r=c.zoom[k]||full,m=(r[0]+r[1])/2,d=(r[1]-r[0])/2*(v==='in'?.5:2);
-    c.zoom[k]=v==='reset'?null:[Math.max(full[0],m-d),Math.min(full[1],m+d)];
-    specPlots(i);
+  document.addEventListener('keydown',e=>{
+    if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-action]:not(button)')){e.preventDefault();handle(e.target.dataset.action)}
   });
-  specPlots();
+  el('headMeta').textContent=SS.channels.join(' / ')+' · '+fmt(SS.B0)+' T · '+SS.mode;
+  el('nav').innerHTML=tabs.map((t,i)=>'<button data-tab="'+esc(t)+'" data-action="tab:'+esc(t)+'" style="--tab-accent:'+accents[i]+'">'+esc(t)+'</button>').join('');
+  setTheme(theme);show('Overview');
+  // Expose read-only navigation for accessibility and local testing, not simulator internals.
+  window.nmrWorkbench={show, action:handle};
 }
-
-function sphere(v,i){let [x,y,z]=v,cx=80,cy=80,r=53,px=cx+r*(.86*x-.5*y),py=cy-r*(z+.32*x+.32*y);return `<div><svg class="sphere" viewBox="0 0 160 160"><circle cx="80" cy="80" r="53" fill="#edf4ff" stroke="#aeb9b0"/><ellipse cx="80" cy="80" rx="53" ry="18" fill="none" stroke="#bac4bb" stroke-dasharray="3 3"/><path d="M80 20V140 M26 105L134 55 M34 55L126 105" stroke="#adb8af"/><text x="85" y="18">z</text><text x="135" y="54">x</text><text x="127" y="110">y</text><line x1="80" y1="80" x2="${px}" y2="${py}" stroke="#2878df" stroke-width="3"/><circle cx="${px}" cy="${py}" r="4" fill="#2878df"/><text x="80" y="154" text-anchor="middle">q${i} · ${esc(D.system.spins[i].species)}</text></svg><div class="mono muted">(${v.map(a=>fmt(a,4)).join(', ')})</div></div>`}
-function shotSection(s){let counts=s.shots?.[stateMode],labels=Array.from({length:D.system.dimension},(_,i)=>'|'+i.toString(2).padStart(D.system.n,'0')+'⟩');return section('Simulated measurement shots',`<p class="note">${D.shots} synthetic computational-basis measurements · seed ${esc(D.seed)}. These are simulated projective outcomes, not experimental NMR scans. ${stateMode==='effective'?'Effective PPS representation.':stateMode==='physical'?'Physical density matrix.':''}</p>`+(counts?bars(labels,counts,'#9254d6',v=>String(v),D.shots)+table(['Outcome','Counts','Frequency'],counts.map((v,i)=>[labels[i],v,(100*v/D.shots).toFixed(2)+'%'])):empty('Shots unavailable for a deviation matrix or nonphysical / unavailable state.')))}
-function stateView(){
- const o=stateIndex==='final'?null:D.operations[Number(stateIndex)],
-       a=stateIndex==='final'?D.final:o?.snapshot||D.initial,
-       m=a[stateMode],v=stateMode==='effective'?a.effective_validity:a.validity,
-       diag=m?m.re.map((r,i)=>r[i]):[],valid=stateMode!=='deviation'&&v?.valid;
- return head('Quantum state','')+
-   `<div class="toolbar"><label>Snapshot</label><select id="stateIndex">${option('-1','Initial',stateIndex)}${D.operations.map((op,i)=>option(i,`${i+1} · ${opLabel(op)}`,stateIndex)).join('')}${option('final','Circuit output',stateIndex)}</select><label>Representation</label><select id="stateMode">${['effective','physical','deviation'].map(k=>option(k,k,stateMode)).join('')}</select></div>`+
-   (!m?empty('This representation is unavailable.'):`<p class="note">${valid?'Basis entries are computed probabilities.':'Diagonal entries are not probabilities.'} ${stateMode==='effective'?'Polarization-rescaled logical state.':stateMode==='physical'?'Physical ensemble state.':'Deviation from maximally mixed state.'}</p><div class="grid2"><div>${section('Real density matrix',matrix(m,'re'))}</div><div>${section('Imaginary density matrix',matrix(m,'im'))}</div></div>`+
-      section(valid?'Basis probabilities':'Signed basis diagonal',bars(diag.map((_,i)=>basisLabel(i)),diag,palette[0],valid?v=>(100*v).toFixed(2)+'%':fmt,Math.max(1,...diag.map(Math.abs))))+
-      `<details class="transition-detail"><summary>Magnitude and state diagnostics</summary>${matrix(m,'abs')}${table(['Metric','Value'],[['Trace',fmt(v?.trace,8)],['Purity',fmt(v?.purity,8)],['Minimum eigenvalue',fmt(v?.min_eigenvalue,8)],['Hermiticity error',fmt(v?.hermiticity,8)]])}</details>`+
-      (stateMode!=='deviation'&&a.bloch[stateMode]?`<details class="transition-detail"><summary>Bloch vectors</summary><div style="display:flex;flex-wrap:wrap;gap:22px">${a.bloch[stateMode].map(sphere).join('')}</div></details>`:'')+
-      `<details class="transition-detail"><summary>Simulated measurement shots</summary>${shotSection(a)}</details>`);
-}
-
-function hamView(){let src=hamSource==='event'?D.branches[branchIndex].events[eventIndex]?.hamiltonians||{}:D.hamiltonians,m=src[hamTerm]||Object.values(src)[0];return head('Hamiltonians','')+`<div class="toolbar"><label>Source</label><select id="hamSource">${option('static','Static system',hamSource)}${option('event','Selected pulse event',hamSource)}</select><label>Term</label><select id="hamTerm">${Object.keys(src).map(k=>option(k,k,hamTerm)).join('')}</select><span class="mono muted">rad s⁻¹</span></div>`+(m?`<div class="grid2"><div>${section('Real',matrix(m,'re',null))}</div><div>${section('Imaginary',matrix(m,'im',null))}</div></div>`:empty('Select a physical pulse event first.'))+section('Internal energy levels / Hz',table(['Index','Eigenvalue / Hz'],D.energy_levels.map((v,i)=>[i,fmt(v,8)])))}
-function addExports(){document.querySelectorAll('#main canvas.plot,#main svg').forEach((el,i)=>{let row=document.createElement('div');row.className='export-row';let b=document.createElement('button');let canvas=el.tagName.toLowerCase()==='canvas';b.textContent=canvas?'Download PNG ↓':'Download SVG ↓';b.onclick=()=>{let name=(current+'-'+(el.id||el.getAttribute('aria-label')||i)).toLowerCase().replace(/[^a-z0-9_-]+/g,'-'),link=document.createElement('a');if(canvas){link.href=el.toDataURL('image/png');link.download=name+'.png';link.click()}else{let clone=el.cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.style.fontFamily='monospace';clone.style.fontSize='11px';clone.querySelectorAll('text').forEach(t=>{if(!t.style.fill&&!t.getAttribute('fill'))t.setAttribute('fill','#53647a')});let url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));link.href=url;link.download=name+'.svg';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}};row.append(b);let anchor=el.parentElement.classList.contains('circuit')?el.parentElement:el;anchor.after(row)})}
-function show(t){current=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.textContent===t));$('main').innerHTML=({'Overview':overview,'Quantum circuit':circuit,'Pulse sequence':pulseView,'Spectroscopy':specView,'Quantum state':stateView,'Hamiltonians':hamView}[t])();addExports();const on=(id,event,fn)=>{if($(id))$(id).addEventListener(event,fn)};if(t==='Quantum circuit'){document.querySelectorAll('[data-op]').forEach(el=>{const f=()=>{opIndex=Number(el.dataset.op);show(t)};el.onclick=f;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});document.querySelectorAll('[data-click]').forEach(el=>el.onclick=()=>{opIndex=Number(el.dataset.click);show(t)});on('gotoState','click',()=>{stateIndex=String(opIndex);show('Quantum state')});on('gotoPulse','click',()=>{branchIndex=0;eventIndex=D.operations[opIndex].history_start;show('Pulse sequence')})}if(t==='Pulse sequence'){on('branch','change',e=>{branchIndex=Number(e.target.value);eventIndex=0;show(t)});document.querySelectorAll('[data-click],[data-event]').forEach(el=>el.onclick=()=>{eventIndex=Number(el.dataset.click??el.dataset.event);show(t)});on('gotoHam','click',()=>{hamSource='event';hamTerm='H_total';show('Hamiltonians')})}if(t==='Spectroscopy'){bindSpectroscopy(on)}if(t==='Quantum state'){on('stateIndex','change',e=>{stateIndex=e.target.value;show(t)});on('stateMode','change',e=>{stateMode=e.target.value;show(t)})}if(t==='Hamiltonians'){on('hamSource','change',e=>{hamSource=e.target.value;show(t)});on('hamTerm','change',e=>{hamTerm=e.target.value;show(t)})}}
-$('headMeta').textContent=D.system.channels.join(' / ')+'  ·  '+fmt(D.system.B0)+' T  ·  '+D.experiment.evolution_mode;$('nav').innerHTML=tabs.map(t=>`<button>${t}</button>`).join('');document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.textContent));window.addEventListener('resize',()=>{if(current==='Spectroscopy')specPlots();});show('Overview');
-</script></body></html>
+</script>
+</body></html>
