@@ -377,10 +377,9 @@ Acquisition duration is (TD−1)Δt; the FFT length is TD×zero_fill and nominal
 bin spacing 1/(NFFT Δt). Zero-filling interpolates frequency samples,
 not true resolution. The FID and FFT implement
 
-$$
-s_c(t)=\frac1M\sum_m\operatorname{Tr}\left(\rho_m(t)
-\sum_{i\in c}\hat I_{+i}\right)e^{-2\pi i f_{\rm offset}t}
-$$
+```math
+s_c(t)=\frac{1}{M}\sum_m\operatorname{Tr}\left(\rho_m(t)\sum_{i\in c}\hat{I}_{+i}\right)e^{-2\pi i f_{\mathrm{offset}}t}
+```
 
 $$
 S(f)=\Delta t\,\mathrm{FFTshift}(\mathrm{FFT}(s,NFFT))e^{-i\phi}.

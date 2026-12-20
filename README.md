@@ -101,33 +101,3 @@ Extract the `examples/` folder into the root. Each is independent.
 The Bell example explicitly selects the optional exponential approximation for
 speed; switch to `"lindblad"` for exact piecewise-constant propagation and
 expect longer computation. See `main.py` for the larger Lindblad demo.
-
-## Tests and limitations
-
-Keep `test.py` and `gamma_reference.npz` in the project root.
-
-```bash
-python test.py
-python test.py --quick
-python test.py --section limits --max-spins 5
-python test.py --section gamma
-```
-
-The full profile checks analytic physics, independent ODE propagation,
-64 archived GAMMA numerical scenarios, history combinations, spectroscopy,
-tomography, workbench export, PPS and spin-count/addressability sweeps.
-It writes `validation_results.json` incrementally. PASS/FAIL is a correctness
-check; MEASURED/LIMIT characterizes capabilities, including known poor gate
-selectivity. SKIP means a case was not executed. A nonzero process exit means
-at least one correctness failure (or no selected tests).
-
-**Important:** simulation agreement with a matched GAMMA model is not
-experimental validation and is not a claim of ideal QIP fidelity. A broad RF
-pulse on homonuclear spins can rotate all same-species spins; PPS may fail
-when transition frequencies overlap; tomography can be rank-deficient.
-The Hamiltonian uses weak-coupling IzIz, not general strong coupling.
-Computation grows exponentially with spin count and spatial regions.
-The default full test sweep is bounded at five spins (exact dense tests
-through five, three-spin tomography, PPS through four); this is a resource
-budget, not a hard simulator cutoff. See the documentation for the model
-assumptions and interpreting test output.

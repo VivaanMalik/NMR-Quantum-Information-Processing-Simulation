@@ -49,11 +49,3 @@ histories are not reconstructed afterwards. Save a pre-observation reference
 and the acquired tomography result explicitly. View physical and effective
 matrices separately and use the pulse timeline to examine actual applied
 frequencies, amplitudes, phases, delays and gradients.
-
-## 5. Validate your changes
-
-`python test.py --quick` for a fast regression and `python test.py` for the
-full bounded suite. Read the JSON result. A LIMIT is not automatically a bug:
-for example, crosstalk is physically expected when the RF amplitude greatly
-exceeds the resonance separation. Exact GAMMA comparison uses the supplied
-archived fixture in the same directory.
