@@ -62,54 +62,39 @@ original system after initialization to resynchronize all region parameters.
 
 ## 2. Operators, Hamiltonians and frames
 
-The nuclear spin quantum number is $I=1/2$. The spin operators
-$\hat I_x=X/2,\hat I_y=Y/2,\hat I_z=Z/2$ are dimensionless; the physical
-angular momentum is ℏ times the spin operator. $\mathbb{1}$ denotes
-the identity matrix. $\hat I_\pm=\hat I_x\pm i\hat I_y$.
+The nuclear spin quantum number is $`I=1/2`$. The spin operators
+$`\hat{I}_x=X/2,\hat{I}_y=Y/2,\hat{I}_z=Z/2`$ are dimensionless; the physical
+angular momentum is ℏ times the spin operator. $`\mathbb{1}`$ denotes
+the identity matrix. $`\hat{I}_\pm=\hat{I}_x\pm i\hat{I}_y`$.
 
-The simulator stores $H=H_{\rm physical}/\hbar$, in rad/s.
+The simulator stores $`H=H_{\mathrm{physical}}/\hbar`$, in rad/s.
 For each spin:
 
-$$
-\omega_{0i}=-\gamma_i B_0,\quad
-\omega_i=\omega_{0i}(1+\delta_i10^{-6}),\quad
-\Delta\omega_i=\omega_{0i}(\delta_i-\delta_{\rm ref,i})10^{-6}.
-$$
+$`\displaystyle \omega_{0i}=-\gamma_i B_0`$
+
+$`\displaystyle \omega_i=\omega_{0i}(1+\delta_i10^{-6})`$
+
+$`\displaystyle \Delta\omega_i=\omega_{0i}(\delta_i-\delta_{\mathrm{ref,i}})10^{-6}.`$
 
 The channel reference shift is the midpoint of the minimum and maximum
 shifts of that species. A single member has zero reference-frame offset.
 
-$$
-H_Z=\sum_i\omega_{0i}\hat I_{zi},\qquad
-H_{CS}=\sum_i\omega_{0i}\delta_i10^{-6}\hat I_{zi}
-$$
+$`\displaystyle H_Z=\sum_i\omega_{0i}\hat{I}_{zi},\qquad H_{CS}=\sum_i\omega_{0i}\delta_i10^{-6}\hat{I}_{zi}`$
 
-$$
-H_J=2\pi\sum_{i<j}J_{ij}\hat I_{zi}\hat I_{zj},\qquad
-H_{\rm inh}=\sum_i[-\gamma_i\Delta B_0(1+\delta_i10^{-6})]\hat I_{zi}.
-$$
+$`\displaystyle H_J=2\pi\sum_{i<j}J_{ij}\hat{I}_{zi}\hat{I}_{zj},\qquad H_{\mathrm{inh}}=\sum_i[-\gamma_i\Delta B_0(1+\delta_i10^{-6})]\hat{I}_{zi}.`$
 
-$$
-H_{\rm lab}=H_Z+H_{CS}+H_J+H_{\rm inh},\quad
-H_{\rm int}=\sum_i\Delta\omega_i\hat I_{zi}+H_J+H_{\rm inh}.
-$$
+$`\displaystyle H_{\mathrm{lab}}=H_Z+H_{CS}+H_J+H_{\mathrm{inh}},\quad H_{\mathrm{int}}=\sum_i\Delta\omega_i\hat{I}_{zi}+H_J+H_{\mathrm{inh}}.`$
 
 For an RF pulse nominally targeted at spin k, amplitude A in Hz, RF scale
-$s$, fractional channel amplitude error $e_A$, and phase error $e_\phi$,
+$`s`$, fractional channel amplitude error $`e_A`$, and phase error $`e_\phi`$,
 
-$$
-H_{RF}=2\pi A s(1+e_A)\sum_i\frac{\gamma_i}{\gamma_k}
-(\hat I_{xi}\cos(\phi+e_\phi)+\hat I_{yi}\sin(\phi+e_\phi)).
-$$
+$`\displaystyle H_{RF}=2\pi A s(1+e_A)\sum_i\frac{\gamma_i}{\gamma_k} (\hat{I}_{xi}\cos(\phi+e_\phi)+\hat{I}_{yi}\sin(\phi+e_\phi)).`$
 
 The transmitter angular frequency is
-$\omega_c=\omega_k+2\pi f_{\rm offset}$.
+$`\omega_c=\omega_k+2\pi f_{\mathrm{offset}}`$.
 During the rectangular RF pulse,
 
-$$
-H_{\rm tot}=\sum_i(\omega_i-\omega_c)\hat I_{zi}
-+H_J+H_{RF}+H_{\rm inh}.
-$$
+$`\displaystyle H_{\mathrm{tot}}=\sum_i(\omega_i-\omega_c)\hat{I}_{zi} +H_J+H_{RF}+H_{\mathrm{inh}}.`$
 
 RF irradiation acts on **all spins**; off-resonance terms and signed γ
 ratios account for cross-channel and same-channel effects. A target index
@@ -118,15 +103,15 @@ A channel may contain any number of spins, but individual addressability
 depends on frequency separation, J splitting and pulse bandwidth. The
 finite pulse is evolved in one transmitter frame; basis rotations transform
 from and back to the per-species reference frames. For reference angular
-frequencies $r_i$ and start time $t_0$, the entry rotation uses angles
-$(r_i-r_k)t_0$ and the exit uses
-$-(r_i-r_k)t_0+(\omega_c-r_i)\tau$, with
-$V=\exp[-i\sum_i\theta_i\hat I_{zi}]$. These equations match the implemented
+frequencies $`r_i`$ and start time $`t_0`$, the entry rotation uses angles
+$`(r_i-r_k)t_0`$ and the exit uses
+$`-(r_i-r_k)t_0+(\omega_c-r_i)\tau`$, with
+$`V=\exp[-i\sum_i\theta_i\hat{I}_{zi}]`$. These equations match the implemented
 phase convention; do not substitute a different receiver or rotating-frame
 convention in a reference comparison.
 
 A longitudinal gradient G (T/m) at position z (m) adds
-$H_G=-Gz\sum_i\gamma_i\hat I_{zi}$ to the internal Hamiltonian.
+$`H_G=-Gz\sum_i\gamma_i\hat{I}_{zi}`$ to the internal Hamiltonian.
 
 **Module APIs**
 
@@ -144,33 +129,24 @@ $H_G=-Gz\sum_i\gamma_i\hat I_{zi}$ to the internal Hamiltonian.
 
 For time-independent H the unitary evolution is
 
-$$
-U(\tau)=e^{-iH\tau},\qquad \rho'=U\rho U^\dagger.
-$$
+$`\displaystyle U(\tau)=e^{-iH\tau},\qquad \rho'=U\rho U^\dagger.`$
 
 The default Lindblad mode solves the piecewise-constant master equation
 with a dense matrix exponential.
 
-$$
-\dot\rho=-i[H,\rho]+\sum_l\left(L_l\rho L_l^\dagger-\tfrac12
-\{L_l^\dagger L_l,\rho\}\right).
-$$
+$`\displaystyle \dot\rho=-i[H,\rho]+\sum_l\left(L_l\rho L_l^\dagger-\tfrac{1}{2} \{L_l^\dagger L_l,\rho\}\right).`$
 
-Let $R_1=1/T_1$, $R_2=1/T_2$,
-$R_\phi=R_2-R_1/2$. For each spin use its signed local resonance
-$w_i=\omega_i+\omega_{\rm inh,i}$ and
-$p_{0i}=[1+e^{\beta\hbar w_i}]^{-1},p_{1i}=1-p_{0i}$:
+Let $`R_1=1/T_1`$, $`R_2=1/T_2`$,
+$`R_\phi=R_2-R_1/2`$. For each spin use its signed local resonance
+$`w_i=\omega_i+\omega_{\mathrm{inh,i}}`$ and
+$`p_{0i}=[1+e^{\beta\hbar w_i}]^{-1},p_{1i}=1-p_{0i}`$:
 
-$$
-L_+=\sqrt{R_1p_0}\hat I_+,\quad
-L_-=\sqrt{R_1p_1}\hat I_-,\quad
-L_\phi=\sqrt{2R_\phi}\hat I_z.
-$$
+$`\displaystyle L_+=\sqrt{R_1p_0}\hat{I}_+,\quad L_-=\sqrt{R_1p_1}\hat{I}_-,\quad L_\phi=\sqrt{2R_\phi}\hat{I}_z.`$
 
 The implementation propagates the deviation
-$D=\rho-\operatorname{Tr}(\rho)\mathbb{1}/d$ and an appended trace
+$`D=\rho-\operatorname{Tr}(\rho)\mathbb{1}/d`$ and an appended trace
 coordinate to retain numerical accuracy for the tiny thermal deviation.
-The augmented superoperator has dimension $d^2+1=4^n+1$.
+The augmented superoperator has dimension $`d^2+1=4^n+1`$.
 Relaxation is local and independent, not a general Redfield cross-relaxation
 or diffusion model. Its target populations are single-spin Boltzmann
 populations; an interacting Gibbs density matrix need not be an exact
@@ -178,7 +154,7 @@ stationary state of these local dissipators.
 
 The optional `"exponential"` evolution uses coherent half steps around an
 exact local relaxation update, with at most `split_step` seconds per step:
-$\mathcal U(\Delta t/2)\mathcal R(\Delta t)\mathcal U(\Delta t/2)$.
+$`\mathcal{U}(\Delta t/2)\mathcal{R}(\Delta t)\mathcal{U}(\Delta t/2)`$.
 It is an approximation when H and relaxation do not commute; convergence
 must be checked for long/driven pulses. `"unitary"` omits relaxation
 deliberately. Both are optional analysis modes, not defaults.
@@ -216,10 +192,10 @@ current code lacks complete guards.
 | `seed` | NumPy random seed for readout/tomography receiver noise |
 | `history` | Optional dict of any enabled history keys |
 
-Spatial midpoint $z_m=[(m+1/2)/M-1/2]L$.
+Spatial midpoint $`z_m=[(m+1/2)/M-1/2]L`$.
 Each region has separate density matrix and local field
-$B_0+\Delta B_{\rm nominal}+b z_m/L$, and RF scale
-$s_{\rm nominal}(1+a z_m/L)$, with b/a the field/RF spans respectively.
+$`B_0+\Delta B_{\mathrm{nominal}}+b z_m/L`$, and RF scale
+$`s_{\mathrm{nominal}}(1+a z_m/L)`$, with b/a the field/RF spans respectively.
 The simulator state is the arithmetic ensemble mean, not an average H.
 
 `sim.rhos` shape (M,d,d); `sim.rho` shape (d,d); `sim.positions` shape (M,).
@@ -240,18 +216,16 @@ Only `"thermal"` and `"pps"` are supported. The current unused `rho` and
 `epsilon` arguments to reset do **not** implement custom-state initialization.
 There is no `"pure"` or `"custom"` simulator mode.
 
-$$
-\rho_{\rm th}=\frac{e^{-\beta\hbar H_{\rm lab}}}
- {\operatorname{Tr}(e^{-\beta\hbar H_{\rm lab}})},\quad
-\rho_{\rm PPS}=(1-\epsilon)\mathbb{1}/d+\epsilon|k\rangle\langle k|.
-$$
+$`\displaystyle \rho_{\mathrm{th}}=\frac{e^{-\beta\hbar H_{\mathrm{lab}}}} {\operatorname{Tr}(e^{-\beta\hbar H_{\mathrm{lab}}})}`$
+
+$`\displaystyle \rho_{\mathrm{PPS}}=(1-\epsilon)\mathbb{1}/d+\epsilon|k\rangle\langle k|.`$
 
 `sim.prepare(bitstring=None,tol=0.03,max_pulses=60)` restarts at thermal,
 preserves the largest thermal population as an anchor, builds a graph of
 non-anchor single-quantum transitions, selects an unresolved-free edge with
 the largest population difference, applies a narrowband π/2 rectangular RF
 pulse then a gradient, and repeats. The frequency of a transition is the
-spin resonance plus $\sum_{j\ne i}J_{ij}m_j$, where $m_j=\pm1/2$ in
+spin resonance plus $`\sum_{j\ne i}J_{ij}m_j`$, where $`m_j=\pm1/2`$ in
 the other spins' computational configuration. The pulse amplitude is limited
 to 5% of an estimated nearest effective gap, and to the supplied gate
 amplitude. A disconnected graph raises ValueError; failure to reach tolerance
@@ -261,18 +235,12 @@ is accepted syntactically, not guaranteed attainable.
 
 The polarization and relative PPS error are defined by
 
-$$
-\epsilon=\frac{d\rho_{kk}-1}{d-1},\qquad
-e_{\rm PPS}=\frac{\|\rho-\rho_{\rm PPS}\|_F}
-{\|\rho_{\rm PPS}-\mathbb{1}/d\|_F}.
-$$
+$`\displaystyle \epsilon=\frac{d\rho_{kk}-1}{d-1},\qquad e_{\mathrm{PPS}}=\frac{\|\rho-\rho_{\mathrm{PPS}}\|_F} {\|\rho_{\mathrm{PPS}}-\mathbb{1}/d\|_F}.`$
 
 Nonpositive polarization gives infinite PPS error. After a successful prepare,
 `sim.epsilon` stores the initial reference polarization; `sim.rho_eff` uses
 
-$$
-\rho_{\rm eff}=\mathbb{1}/d+(\rho-\mathbb{1}/d)/\epsilon.
-$$
+$`\displaystyle \rho_{\mathrm{eff}}=\mathbb{1}/d+(\rho-\mathbb{1}/d)/\epsilon.`$
 
 When preparation has not established ε, effective analysis raises ValueError.
 The effective state need not remain positive or be a physical density matrix
@@ -338,7 +306,7 @@ Chronological pulse order, left to right:
 
 The coupling sequence assigns control/target the same nonzero Walsh sign
 group and distinct nonzero groups to spectators; there are
-$2^{\lceil\log_2 n\rceil}$ delay segments. Changes of sign are implemented
+$`2^{\lceil\log_2 n\rceil}`$ delay segments. Changes of sign are implemented
 with physical X π pulses. In the ideal instantaneous-selective limit it
 refocuses single-spin offsets and unwanted pair couplings while retaining
 the chosen coupling. Finite duration and crosstalk change the result;
@@ -372,24 +340,20 @@ when noise is enabled. With one channel it returns a tuple
 a dictionary mapping species to tuples; a named channel returns only its tuple.
 
 The convention in the current implementation is
-$\Delta t=1/(2\,SW)$, so SW is the positive half-width in Hz.
+$`\Delta t=1/(2\,SW)`$, so SW is the positive half-width in Hz.
 Acquisition duration is (TD−1)Δt; the FFT length is TD×zero_fill and nominal
 bin spacing 1/(NFFT Δt). Zero-filling interpolates frequency samples,
 not true resolution. The FID and FFT implement
 
-```math
-s_c(t)=\frac{1}{M}\sum_m\operatorname{Tr}\left(\rho_m(t)\sum_{i\in c}\hat{I}_{+i}\right)e^{-2\pi i f_{\mathrm{offset}}t}
-```
+$`\displaystyle s_c(t)=\frac{1}{M}\sum_m\operatorname{Tr}\left(\rho_m(t)\sum_{i\in c}\hat{I}_{+i}\right)e^{-2\pi i f_{\mathrm{offset}}t}`$
 
-$$
-S(f)=\Delta t\,\mathrm{FFTshift}(\mathrm{FFT}(s,NFFT))e^{-i\phi}.
-$$
+$`\displaystyle S(f)=\Delta t\,\mathrm{FFTshift}(\mathrm{FFT}(s,NFFT))e^{-i\phi}.`$
 
 Receiver noise is drawn after the ensemble average:
-$\eta=\sigma(\mathcal N(0,1)+i\mathcal N(0,1))/\sqrt2$.
+$`\eta=\sigma(\mathcal{N}(0,1)+i\mathcal{N}(0,1))/\sqrt{2}`$.
 With ppm=True, frequency is converted after restoring carrier offset:
-$\delta=\delta_{\rm ref}+10^6(f+f_{\rm offset})/f_0$;
-$f_0=\omega_0/(2\pi)$ is signed. Spectral axes may descend with positive γ.
+$`\delta=\delta_{\mathrm{ref}}+10^6(f+f_{\mathrm{offset}})/f_0`$;
+$`f_0=\omega_0/(2\pi)`$ is signed. Spectral axes may descend with positive γ.
 Detector output is a normalized spin-coherence signal, not calibrated volts;
 relative detector sensitivities, receiver gain and instrument transfer
 functions are not modeled. Different species' intensities cannot be treated
@@ -407,19 +371,18 @@ correspond one-to-one to labels.
 
 `rho_tomo = sim.tomography(spectral_width,time_domain_points)` reconstructs
 a physical-scale density matrix by simulated acquisitions, without modifying
-the sequence state/time/history. There are $3^n$ settings from I, X90, Y90
+the sequence state/time/history. There are $`3^n`$ settings from I, X90, Y90
 on every spin and one FID per channel per setting. The pre-rotation pulses
 have physical duration and use the configured gate amplitudes. Calibration
-uses $\rho_0=\mathbb{1}/d$ and $(\mathbb{1}+P_k)/d$ for each of the
-$4^n-1$ nonidentity Pauli products. The complex measurement matrix
+uses $`\rho_0=\mathbb{1}/d`$ and $`(\mathbb{1}+P_k)/d`$ for each of the
+$`4^n-1`$ nonidentity Pauli products. The complex measurement matrix
 columns are responses relative to the identity reference:
 
-$$
-A_k=y[(\mathbb{1}+P_k)/d]-y[\mathbb{1}/d],\quad
-\begin{bmatrix}\Re A\\ \Im A\end{bmatrix}c
-\approx\begin{bmatrix}\Re(y-y_0)\\ \Im(y-y_0)\end{bmatrix},\quad
-\widehat\rho=\frac{\mathbb{1}+\sum_k c_k P_k}{d}.
-$$
+$`\displaystyle A_k=y[(\mathbb{1}+P_k)/d]-y[\mathbb{1}/d]`$
+
+$`\displaystyle \begin{bmatrix}\Re A\\ \Im A\end{bmatrix}c \approx\begin{bmatrix}\Re(y-y_0)\\ \Im(y-y_0)\end{bmatrix}`$
+
+$`\displaystyle \widehat\rho=\frac{\mathbb{1}+\sum_k c_k P_k}{d}.`$
 
 An incomplete numerical rank (least-squares rcond=1e-10) raises ValueError.
 There is no maximum-likelihood positivity projection or physicality constraint;
@@ -436,7 +399,7 @@ measurements, not the theoretical calibration.
 `acquire_ensemble(rhos,spatial_systems,amplitudes,time,spectral_width,time_domain_points)`,
 `measurement_matrix(ss,amplitudes,time,spectral_width,time_domain_points,spatial_systems=None)`
 and `reconstruct(measurements,matrix,reference,basis)` are the module
-building blocks. Full calibration grows as approximately $4^n 3^n$
+building blocks. Full calibration grows as approximately $`4^n 3^n`$
 settings times channels, points and region count, before matrix costs.
 
 ## 8. Optional histories
@@ -517,81 +480,24 @@ The function returns a Matplotlib Figure, with real/imaginary signed bars
 and common zero-centered scale. Use `limit` for an explicit symmetric
 scale that does not clip the plotted matrix. Close the figure when done.
 
-## 10. Validation, capacity and known limitations
-
-### Running the tests
-
-```bash
-python test.py
-python test.py --quick
-python test.py --section limits --max-spins 5
-python test.py --section gamma
-python test.py --section tomography --match "3 spins"
-python test.py --json results/nmr_validation.json
-```
-
-The runner writes a JSON checkpoint after each case. Sections:
-core, dynamics, gates, pps, spectroscopy, tomography, history, visualization,
-gamma, limits. Filters may be combined. `--max-spins` accepts 2–6; default
-5 (quick=3). Dense exact scaling is deliberately capped at 5 in the test
-runner, not in the simulator. The full default includes a unitary four-spin PPS stress probe (not an exact relaxation claim); three-spin spaced PPS uses the optional splitting method. The full default tests all 64 archived GAMMA
-scenarios including ensemble replay and PPS replay; quick skips ensemble
-fixtures, larger PPS cases and three-spin tomography. `--no-gamma` disables
-reference comparisons explicitly. A missing fixture is reported as SKIP.
-A separate modern PyGAMMA installation is not required.
-
-The fixture is a compressed NPZ with non-pickle numeric arrays and a
-JSON manifest carrying case inputs, previously computed GAMMA 4.3.4
-outputs, and the originating archive hashes. It was extracted from the
-preceding matched-model noise/history verification. It includes 36 local
-unitary/Lindblad cases (including signed γ and B0/B1 errors), 15 ensemble
-cases, 3 gate replays, 2 physical PPS replays, 4 tomography signal cases,
-1 receiver-noise case and 3 split-step comparisons — 64 total. The GAMMA
-engine used its own spin operators, Hamiltonians, propagators/acquisition,
-with matched local collapse operators for relaxation. This runner re-executes
-the current Python model against those **archived** reference values, not
-a fresh GAMMA computation. Archived gate/PPS replays test the recorded
-physical primitives; fresh tests independently exercise the gate and preparation
-algorithms. The split-step cases are measured against the exact reference
-rather than asserted identical.
-
-The numerical assertions check spectral/trajectory errors and deviations
-rather than merely the nearly maximally mixed state. For reference matrices
-(r_g), deviation-relative error
-$\|r-r_g\|_F/\|r_g-\mathbb{1}/d\|_F$ detects small thermal-scale errors.
-Signal errors use relative L2 norm; reference thresholds are 0.2% for
-GAMMA deviations and FID/FFT/tomographic signals, and explicit matrix
-tolerances for Hamiltonians. Independent direct ODE and analytic tests use
-tighter tolerances. Ideal gate comparisons are only addressability and
-control diagnostics, not the primary physics-validation target.
-
-| Status | Interpretation |
-|---|---|
-| PASS | A numerical, logic or invariant assertion passed |
-| FAIL | Unexpected exception or failed assertion (nonzero exit) |
-| MEASURED | Capability/error/runtime characterized, no correctness claim |
-| LIMIT | A capability condition failed or input guard is missing |
-| SKIP | Explicitly omitted or missing reference input |
+## 10. Capacity and known limitations
 
 ### What limits the model?
 
 - **Spin count:** the current implementation does not branch on a maximum
   number of homonuclear spins. There is no universal maximum reliable spin
-  count. Tests separately evaluate 1–5 spins, addressing, refocusing, PPS
-  and tomography within a bounded runtime. A successful RF evolution on
-  five spins is not proof that five usable qubits can be controlled.
+  count. Successful evolution of a spin system does not by itself establish
+  individually addressable quantum control.
 - **Same-species selectivity:** a hard pulse covers closely separated
-  resonances. The tests sweep identical, 0.5 ppm and 5 ppm spacings at 9.4 T
-  with RF strengths 50, 500, 50000 Hz and record target and spectator flip
-  probabilities. The diagnostic criterion is target ≥99%, spectator ≤1%
-  for an uncoupled test input. This is not a universal selectivity guarantee
-  for coupled systems. Longer weak pulses increase relaxation/J effects.
+  resonances. Frequency selectivity depends on the RF strength relative to
+  resonance separation and coupling. Longer weak pulses increase relaxation
+  and J-evolution effects; no universal selectivity guarantee is implied.
 - **Spectral resolution/PPS:** graph connectivity depends on transition
   separation, γ, J, shifts and RF amplitude. Degenerate/near-degenerate
   transitions may be impossible for the preparation algorithm to isolate.
   Finite pulse budget, relaxation, spatial discretization or final anchor
-  flips may cause failure. A failed 25-pulse stress case proves no success
-  under those settings, not impossibility with another sequence.
+  flips may cause failure. Nonconvergence within a pulse budget is not proof
+  that no other preparation sequence is possible.
 - **Tomography:** enough independent measurements and stable calibration
   are required. Equivalent spins may be rank-deficient. Spatially
   correlated inputs, noise and limited acquisition windows can bias the
@@ -604,7 +510,7 @@ control diagnostics, not the primary physics-validation target.
   amplitude, spectral width, sample/acquisition settings, or unknown history
   keys. Pass finite positive amplitudes, widths, TD, FFT length and intended
   history flags; avoid relying on invalid-input behavior. Reset's rho/epsilon
-  are unused. The test runner reports missing guards instead of hiding them.
+  are unused.
 - **Memory/runtime:** d=2^n, M region matrices require M d² complex entries,
   and one dense augmented Lindblad matrix requires (4^n+1)² complex entries.
   Its exponentiation requires additional matrices and approximately cubic
@@ -628,33 +534,3 @@ The workbench itself is an exporter/viewer, not a physics solver. No finite
 suite can establish agreement with every experimental sample. Match
 actual experimental parameters and compare measured spectra before claiming
 instrument-level realism.
-
-### Observed results on this revision (21 December 2026)
-
-These are particular test configurations, not guarantees for arbitrary samples.
-The checks were run in separate profiles/sections with one BLAS thread. The
-four-spin PPS stress case was switched to unitary after the split-mode test
-proved too costly; that change is reflected in the delivered runner.
-
-| Test | Observed |
-|---|---|
-| Exact dense Lindblad, five H1 spins, uncoupled delay | Executed; 1.62 × 10⁻¹⁵ relative error against the commuting local split map; this is not five-spin gate validation |
-| Three H1 at 0.5 ppm spacing, uncoupled, 50 kHz X | Target ≈99.9999% inversion; spectators ≈99.9983% and 99.9935% inversion |
-| Same three H1, 50 Hz X | Target ≈99.8991%; spectators ≈0.2856% and 0.0703% inversion |
-| Three same-species spins, refocused CZ, 50 kHz | 0.952 relative density-matrix error from ideal action on the sampled input; physical crosstalk, not a GAMMA discrepancy |
-| Five distinct species, refocused CZ, 50 kHz, split mode | 0.0386 relative error from ideal action on the sampled input |
-| H1–C13 physical PPS, 401 regions, exact Lindblad | All four basis targets reached; 2.554–2.592% relative PPS errors (3% tolerance) |
-| Three H1, 3 ppm spacing, coupled, split mode, 101 regions | 35.501% residual PPS error after 25 equalization pulses; did not converge |
-| Three distinct species PPS, split mode, 101 regions | 21.580% residual PPS error within 25-pulse budget |
-| Four H1, spaced/coupled, unitary, 101 regions | 20.590% residual PPS error within 25-pulse budget |
-| Three distinct species tomography, unitary | 2.57 × 10⁻¹⁵ deviation-relative reconstruction error for the mathematical test state |
-| Three H1 tomography, resolved/coupled, unitary | 1.85 × 10⁻¹⁴ deviation-relative reconstruction error; equivalent uncoupled pair was rank-deficient |
-| Archived GAMMA matched exact model, 61 cases | All comparison assertions passed; largest state-deviation error 6.85 × 10⁻⁷; largest relative error among compared quantities 7.33 × 10⁻⁷ |
-| Approximate split vs GAMMA exact, driven single spin | Deviation-relative errors 0.4401%, 0.00908%, 0.0000854% at 1 ms, 0.1 ms and 0.01 ms steps |
-
-The three runnable examples were smoke-tested with browser opening suppressed
-and both HTML exports were generated. Browser interaction is not asserted by
-the Python tests. The archived fixtures cover one- and two-spin exact
-Lindblad and mixed three-spin unitary models, not fresh live GAMMA runs of
-every new 4–5-spin scenario. Additional 4–5-spin tests are model/invariant
-and channel-selectivity tests, not experimental validation.
