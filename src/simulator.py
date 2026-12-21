@@ -36,7 +36,7 @@ class Simulator:
             raise ValueError("Invalid field inhomogeneity")
         if not np.isfinite(receiver_noise) or receiver_noise < 0:
             raise ValueError("Invalid receiver noise")
-        
+
         if spatial_points is None:
             phase_span = (abs(gradient_strength) * gradient_duration * sample_length * np.sum(np.abs(spin_system.gamma)))
             spatial_points = max(101, int(np.ceil(phase_span / (np.pi/2))))
@@ -145,7 +145,6 @@ class Simulator:
         pulse_start = (len(self.history["pulse"]) if sequence.enabled(self.history, "pulse") else None)
 
         trace_for = sequence.gate_trace(self.history, self.spin_system, self.spatial_systems, self.positions)
-
         results = [
             gate(rho, ss, *args, self.gate_amplitude, self.time, trace=trace_for(k))
             for k, (rho, ss) in enumerate(zip(self.rhos, self.spatial_systems))
@@ -240,31 +239,58 @@ class Simulator:
             target = ss.channel_spins(ch)[0]
             self.rotation_pulse(target, np.pi/2, amplitude, phase=np.pi/2, carrier_offset=-ss.offset(target)/(2*np.pi))
 
-    def readout(self, spectral_width, time_domain_points, zero_fill=2, phase=0, carrier_offset=0, ppm=False, channel=None):
+    def readout(self, spectral_width, time_domain_points, zero_fill=2, phase=0, carrier_offset=0, ppm=False, channel=None, *, 
+                line_broadening=0.0):
         ss = self.spin_system
+        line_broadening = float(line_broadening)
+        if not np.isfinite(line_broadening) or line_broadening < 0:
+            raise ValueError("line_broadening must be finite and nonnegative (Hz)")
+
         if channel is None:
             if len(ss.channels) > 1:
-                return {ch: self.readout(spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, ch) for ch in ss.channels}
+                return {
+                    ch: self.readout(
+                        spectral_width, time_domain_points, zero_fill,
+                        phase, carrier_offset, ppm, ch,
+                        line_broadening=line_broadening
+                    )
+                    for ch in ss.channels
+                }
             channel = ss.channels[0]
         if channel not in ss.channels:
             raise ValueError(f"Unknown channel: {channel}")
         
         dwell_time = 1/(2*spectral_width)
-        signals = []
-        for rho, local_ss in zip(self.rhos, self.spatial_systems):
-            times, fid_signal = spectroscopy.fid(
-                rho, local_ss, dwell_time,
-                time_domain_points, channel, carrier_offset
-            )
-            signals.append(fid_signal)
+        times, fid_signal = spectroscopy.fid_ensemble(
+            self.rhos, self.spatial_systems, dwell_time,
+            time_domain_points, channel, carrier_offset
+        )
 
-        fid_signal = np.mean(signals, axis=0)
-        fid_signal = spectroscopy.add_receiver_noise(fid_signal, self.receiver_noise, self.rng)
-        frequencies, spec = spectroscopy.spectrum(fid_signal, dwell_time, time_domain_points*zero_fill, phase)
+        fid_signal = spectroscopy.add_receiver_noise(
+            fid_signal, self.receiver_noise, self.rng
+        )
+        frequencies, spec, processed_fid = spectroscopy.spectrum(
+            fid_signal,
+            dwell_time,
+            time_domain_points * zero_fill,
+            phase,
+            line_broadening=line_broadening,
+            return_processed=True
+        )
 
         if ppm:
-            frequencies = spectroscopy.frequency_to_ppm(frequencies+carrier_offset, ss, channel)
-        return times, fid_signal, frequencies, spec
+            frequencies = spectroscopy.frequency_to_ppm(
+                frequencies + carrier_offset, ss, channel
+            )
+
+        return spectroscopy.ReadoutResult(
+            times=times,
+            raw_fid=fid_signal,
+            frequencies=frequencies,
+            spectrum=spec,
+            processed_fid=processed_fid,
+            line_broadening=line_broadening
+        )
 
     @property
     def rho(self):

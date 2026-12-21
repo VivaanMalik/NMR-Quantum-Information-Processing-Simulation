@@ -6,6 +6,7 @@ class HISTORY:
     PULSE = "pulse"
     STATE = "state"
     HAMILTONIAN  = "hamiltonian"
+    ALL_TRUE = {"gate": True, "pulse": True, "state": True, "hamiltonian": True}
 
 HISTORY_TYPES = (HISTORY.GATE, HISTORY.PULSE, HISTORY.STATE, HISTORY.HAMILTONIAN)
 

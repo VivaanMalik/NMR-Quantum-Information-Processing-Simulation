@@ -1,10 +1,25 @@
 import numpy as np
-from . import system
-from . import operators
-from . import state
-from . import hamiltonian
-from . import evolution
+from dataclasses import dataclass
+from . import system, operators, state, hamiltonian, evolution
 
+@dataclass
+class ReadoutResult:
+    times: np.ndarray
+    raw_fid: np.ndarray
+    frequencies: np.ndarray
+    spectrum: np.ndarray
+    processed_fid: np.ndarray
+    line_broadening: float
+
+    def __iter__(self):
+        return iter((self.times, self.raw_fid, self.frequencies, self.spectrum))
+
+    def __len__(self):
+        return 4
+
+    def __getitem__(self, index):
+        return tuple(self)[index]
+    
 def detection_operator(spin_system:system.SpinSystem, channel): 
     # Reduced density matrix: rho_A = Tr_B(rho_AB).
     # Traces out discarded spins to obtain the retained subsystem.
@@ -26,20 +41,73 @@ def fid(rho, spin_system, dwell_time, time_domain_points, channel, carrier_offse
             rho = evolution.evolve(rho, H, dwell_time, spin_system)
     return times, out
 
-def spectrum(fid_signal, dwell_time, n_fft=None, phase=0):
-    # Converts the time-domain FID into a frequency-domain NMR spectrum.
-    # S(f) = integral[s(t)*exp(-i*2*pi*f*t) dt].
-    # Includes zero-filling and zero-order phase correction.
-    TD = len(fid_signal)
+def _acquisition_key(ss):
+    """Parameters governing free evolution and detection; RF is not applied."""
+    return (
+        tuple(ss.nucleus_species), tuple(ss.gamma),
+        ss.B0, tuple(ss.chemical_shifts), tuple(sorted(ss.couplings.items())),
+        ss.field_offset, ss.temperature, tuple(ss.T1), tuple(ss.T2),
+        ss.evolution_mode, ss.split_step,
+    )
 
+def fid_ensemble(rhos, spatial_systems, dwell_time, time_domain_points,
+                 channel, carrier_offset=0):
+    """Acquire the spatial mean, combining only identical local evolution models.
+
+    Linearity permits averaging input density matrices before free evolution
+    within each group. Different B0 offsets, relaxation, or Hamiltonians
+    remain separate. RF calibration and B1 scale do not affect free evolution.
+    """
+    if len(rhos) != len(spatial_systems) or not len(rhos):
+        raise ValueError("Invalid spatial ensemble")
+    groups = {}
+    for i, ss in enumerate(spatial_systems):
+        groups.setdefault(_acquisition_key(ss), []).append(i)
+
+    out = np.zeros(time_domain_points, dtype=complex)
+    for indices in groups.values():
+        ss = spatial_systems[indices[0]]
+        rho = rhos[indices[0]] if len(indices) == 1 else np.mean(
+            np.asarray(rhos)[indices], axis=0
+        )
+        times, local_fid = fid(
+            rho, ss, dwell_time, time_domain_points, channel, carrier_offset
+        )
+        out += (len(indices) / len(rhos)) * local_fid
+
+    return times, out
+
+def apodize(fid_signal, dwell_time, line_broadening=0.0):
+    """Return a copy of the FID with exponential line broadening (LB in Hz).
+
+    s_LB(t) = s(t) * exp(-pi * LB * t). This is signal processing, not
+    additional physical relaxation. The original FID is not modified.
+    """
+    lb = float(line_broadening)
+    if not np.isfinite(lb) or lb < 0:
+        raise ValueError("line_broadening must be finite and nonnegative (Hz)")
+    dt = float(dwell_time)
+    if not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dwell_time must be finite and positive")
+    signal = np.asarray(fid_signal)
+    if signal.ndim != 1 or not signal.size:
+        raise ValueError("FID must be a nonempty one-dimensional array")
+    times = np.arange(len(signal)) * dt
+    return signal * np.exp(-np.pi * lb * times)
+
+def spectrum(fid_signal, dwell_time, n_fft=None, phase=0, *, line_broadening=0.0, return_processed=False):
     if n_fft is None:
-        n_fft = 2 * TD
+        n_fft = 2 * len(fid_signal)
+    processed = apodize(fid_signal, dwell_time, line_broadening)
+    frequencies = np.fft.fftshift(np.fft.fftfreq(n_fft, d=dwell_time))
 
-    frequencies = np.fft.fftshift(np.fft.fftfreq(n_fft, d=dwell_time))    
-    spectrum_signal = np.fft.fftshift(np.fft.fft(fid_signal, n=n_fft))
-    spectrum_signal *= dwell_time * np.exp(-1j*phase)
+    spec = np.fft.fftshift(np.fft.fft(processed, n=n_fft))
+    spec *= dwell_time * np.exp(-1j * phase)
 
-    return frequencies, spectrum_signal
+    if return_processed:
+        return frequencies, spec, processed
+
+    return frequencies, spec
 
 def frequency_to_ppm(frequencies, spin_system, channel):
     # Convert rotating-frame frequency offsets (Hz) to chemical

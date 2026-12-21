@@ -144,7 +144,7 @@ $`p_{0i}=[1+e^{\beta\hbar w_i}]^{-1},p_{1i}=1-p_{0i}`$:
 $`\displaystyle L_+=\sqrt{R_1p_0}\hat{I}_+,\quad L_-=\sqrt{R_1p_1}\hat{I}_-,\quad L_\phi=\sqrt{2R_\phi}\hat{I}_z.`$
 
 The implementation propagates the deviation
-$`D=\rho-\operatorname{Tr}(\rho)\mathbb{1}/d`$ and an appended trace
+$`D=\rho-\mathrm{Tr}(\rho)\mathbb{1}/d`$ and an appended trace
 coordinate to retain numerical accuracy for the tiny thermal deviation.
 The augmented superoperator has dimension $`d^2+1=4^n+1`$.
 Relaxation is local and independent, not a general Redfield cross-relaxation
@@ -216,7 +216,7 @@ Only `"thermal"` and `"pps"` are supported. The current unused `rho` and
 `epsilon` arguments to reset do **not** implement custom-state initialization.
 There is no `"pure"` or `"custom"` simulator mode.
 
-$`\displaystyle \rho_{\mathrm{th}}=\frac{e^{-\beta\hbar H_{\mathrm{lab}}}} {\operatorname{Tr}(e^{-\beta\hbar H_{\mathrm{lab}}})}`$
+$`\displaystyle \rho_{\mathrm{th}}=\frac{e^{-\beta\hbar H_{\mathrm{lab}}}} {\mathrm{Tr}(e^{-\beta\hbar H_{\mathrm{lab}}})}`$
 
 $`\displaystyle \rho_{\mathrm{PPS}}=(1-\epsilon)\mathbb{1}/d+\epsilon|k\rangle\langle k|.`$
 
@@ -321,6 +321,13 @@ nominal π/2 Y pulse per requested species, carrier centered at its channel
 reference. This is broadband channel excitation only if pulse bandwidth
 covers the channel; off-resonance effects are still simulated. It does not
 perform readout. If a reference circuit state is needed, copy it before the block.
+For population readout of a two-spin Bell state, excite one channel in each
+independent experiment: a gradient suppresses transverse coherence, then an
+individual Y90 maps ZZ correlations to detectable XZ or ZX terms. Exciting
+both channels can instead produce XX multiple-quantum terms. Preserve the
+original spatial ensemble with `deepcopy(sim)` to run separate observation
+experiments without repeating preparation. The correlation spectrum alone
+does not verify the Bell coherence; use tomography before observation.
 
 ```python
 rho_ref = sim.rho.copy()
@@ -329,7 +336,8 @@ sim.observation_block()
 rho_acq = sim.rho.copy()
 result = sim.readout(
     spectral_width=1500, time_domain_points=128, zero_fill=4,
-    phase=0, carrier_offset=0, ppm=False, channel=None
+    phase=0, carrier_offset=0, ppm=False, channel=None,
+    line_broadening=0.0
 )
 ```
 
@@ -341,13 +349,46 @@ a dictionary mapping species to tuples; a named channel returns only its tuple.
 
 The convention in the current implementation is
 $`\Delta t=1/(2\,SW)`$, so SW is the positive half-width in Hz.
-Acquisition duration is (TD−1)Δt; the FFT length is TD×zero_fill and nominal
+The last sample is at (TD−1)Δt; the nominal acquisition window is TD×Δt.
+The FFT length is TD×zero_fill and nominal
 bin spacing 1/(NFFT Δt). Zero-filling interpolates frequency samples,
 not true resolution. The FID and FFT implement
 
-$`\displaystyle s_c(t)=\frac{1}{M}\sum_m\operatorname{Tr}\left(\rho_m(t)\sum_{i\in c}\hat{I}_{+i}\right)e^{-2\pi i f_{\mathrm{offset}}t}`$
+$`\displaystyle s_c(t)=\frac{1}{M}\sum_m\mathrm{Tr}\left(\rho_m(t)\sum_{i\in c}\hat{I}_{+i}\right)e^{-2\pi i f_{\mathrm{offset}}t}`$
 
 $`\displaystyle S(f)=\Delta t\,\mathrm{FFTshift}(\mathrm{FFT}(s,NFFT))e^{-i\phi}.`$
+
+Optional exponential apodization uses the keyword-only argument
+`line_broadening=LB` (Hz), with a nonnegative finite value. The default
+LB=0 leaves the spectrum unwindowed. The processed signal and FFT are
+
+$`\displaystyle s_{\mathrm{LB}}(t)=s(t)e^{-\pi LB t}`$
+
+$`\displaystyle S_{\mathrm{LB}}(f)=\Delta t\,\mathrm{FFTshift}(\mathrm{FFT}(s_{\mathrm{LB}},NFFT))e^{-i\phi}.`$
+
+For an isolated exponential FID, this adds LB to the Lorentzian full
+width at half maximum in the infinite-window limit. It suppresses late-time
+noise and truncation ringing, but broadens lines and can obscure closely
+spaced transitions. It does not change physical T2, the density matrix,
+acquisition duration, or the returned raw FID. Applying the window after
+receiver noise and ensemble averaging is standard processing of the
+acquired signal.
+
+```python
+data = sim.readout(250, 512, line_broadening=1.0, channel="H1")
+t, fid, f, spec = data
+
+# Reprocess the same acquired signal without triggering another readout.
+f2, spec2 = nmr.spectroscopy.spectrum(
+    fid, t[1]-t[0], n_fft=len(f), line_broadening=2.0
+)
+# For ppm axes, convert the new Hz frequencies using the same carrier
+# offset and channel as the original acquisition.
+```
+
+An optional windowed FID itself can be obtained with
+`spectroscopy.apodize(fid, dwell_time, line_broadening=1.0)`, which
+returns a new array.
 
 Receiver noise is drawn after the ensemble average:
 $`\eta=\sigma(\mathcal{N}(0,1)+i\mathcal{N}(0,1))/\sqrt{2}`$.
@@ -361,7 +402,9 @@ as calibrated quantitative experimental intensities.
 
 Module APIs: `spectroscopy.detection_operator(ss,channel)`,
 `signal(rho,detector)`, `fid(rho,ss,dwell_time,time_domain_points,channel,carrier_offset=0)`,
-`spectrum(fid_signal,dwell_time,n_fft=None,phase=0)`,
+`fid_ensemble(rhos,spatial_systems,dwell_time,time_domain_points,channel,carrier_offset=0)`,
+`apodize(fid_signal,dwell_time,line_broadening=0.0)`,
+`spectrum(fid_signal,dwell_time,n_fft=None,phase=0,*,line_broadening=0.0)`,
 `frequency_to_ppm(frequencies,ss,channel)`, `transitions(rho,ss,channel,carrier_offset=0)`,
 `add_receiver_noise(signal,noise_std,rng)`. Transition labels represent
 nominal weak-coupling lines; actual broadened/overlapped peaks need not
@@ -440,45 +483,263 @@ past disabled histories.
 
 ## 9. Visualization
 
+Import the module once and call the standalone functions with your existing
+simulation results:
+
+```python
+from src import visualization as vis
+
+vis.plotmatrix(sim.rho)
+vis.plot_state(sim)
+vis.set_theme("dark")
+vis.plot_readout(data)
+```
+
+No helper performs physical evolution, acquisition or tomography on your
+behalf. All ordinary plotting functions return a Matplotlib Figure and
+default to `show=True`. Set `show=False` for headless scripts or to combine
+several figures before a single `plt.show()`, and use `filename="plot.png"`
+(or another Matplotlib-supported extension) to save. The `theme` argument
+overrides the plotting default set by `set_theme("light")` or
+`set_theme("dark")`. The dashboard retains its independent theme argument.
+Plots opened with the default Matplotlib show may block until closed.
+
+Numerical helpers return dictionaries, lists and/or NumPy arrays. They do
+not print or plot. All spin, gate, event and basis indices are zero-based.
+Matrices follow the MSB-first spin ordering of the simulation.
+
+### State visualization
+
+The state helpers that accept a simulator use the ensemble-averaged
+physical density matrix; where `effective=None` is supported, they
+automatically use the effective matrix if a PPS reference epsilon is
+available. Use `effective=False` to force physical values. For raw matrices,
+pass `epsilon=sim.epsilon` only to helpers that expose that argument, or
+transform the input explicitly. Plain `plotmatrix` always displays exactly
+the supplied matrix. No physicality correction is applied to any matrix.
+
+| Function | Arguments beyond the required input and common plot options | Output |
+|---|---|---|
+| `plotmatrix(rho)` | `title=None, limit=None` | Signed real/imaginary 3D bars; shared symmetric z-scale; limit must not clip values |
+| `plot_state(sim)` | `effective=None` | Current physical/effective matrix |
+| `plot_heatmap(rho)` | `title=None` | Real/imaginary 2D matrix maps |
+| `plot_probabilities(sim_or_rho)` | `effective=None, epsilon=None` | Computational-basis diagonal, including negative reconstructed entries |
+| `plot_bloch(sim_or_rho)` | `spins=None, effective=None, epsilon=None` | Individual reduced-state Bloch vectors |
+| `plot_pauli_expectations(sim_or_rho)` | `labels=None, effective=None, epsilon=None` | Pauli expectations, e.g. labels=["XI","ZZ"]; all nonidentity products by default |
+| `plot_coherences(rho)` | — | Off-diagonal magnitudes and wrapped phase; undefined phases masked |
+| `compare_states(rho1, rho2)` | `labels=("State A","State B")` | Both matrices and B−A, signed heatmaps with common scale |
+| `state_diagnostics(sim_or_rho)` | `effective=None, epsilon=None` | Trace, trace error, Hermiticity residual, eigenvalues, validity, purity and entropy when valid, squared Hilbert–Schmidt norm |
+
+Pauli expectations and Bloch vectors are dimensionless. A nonphysical
+effective state can have negative populations or Bloch vectors outside
+the sphere; these are not silently bounded. For large spin counts, select
+only the Pauli strings or spins of interest.
+
+### Spectroscopy
+
+Readout functions accept either a single `(times,fid,frequencies,spectrum)`
+tuple or a dictionary of channel names to tuples. `channel=None` includes
+all entries; set `channel="H1"` (or any supported channel) to select a
+dictionary entry or label a single tuple. `ppm=True` describes an already
+converted axis, placing the larger ppm value on the left; it does not
+perform another conversion. It can be a mapping per channel. FID time axes
+are displayed in milliseconds; the input arrays remain in seconds.
+
+| Function | Options / meaning |
+|---|---|
+| `plot_readout(data)` | `view="both"`, `"fid"` or `"spectrum"`; `component="both"`, `"real"`, `"imaginary"` or `"magnitude"`; `imaginary=False` is shorthand for real only when no component is given |
+| `plot_fid(data)` | FID only; same component/channel options |
+| `plot_spectrum(data)` | Spectrum only; same component/channel/ppm options |
+| `plot_fid_envelope(data)` | FID magnitude, including beat modulation; not a fitted exponential envelope |
+| `plot_spectrum_phase(data)` | `threshold=.01, unwrap=False`; phase in degrees, mask bins below the selected relative magnitude |
+| `compare_spectra(data1, data2)` | `labels=("Experiment A","Experiment B"), component="real"`; matching channels overlaid on supplied axes, without interpolation |
+| `spectral_peaks(data)` | `prominence=.025, max_peaks=None, channel=None, ppm=False`; local magnitude maxima with complex amplitude, phase and axis position |
+| `acquisition_info(data)` | `channel=None, ppm=False, spectral_width=None`; sample count, dwell, window length, last sampled time, native/FFT bin spacing, inferred zero-fill and bandwidth |
+| `transition_table(ss, channel=None)` | `rho=None, carrier_offset=0`; nominal line dictionaries in Hz and ppm plus coherences if an acquisition matrix is supplied |
+| `plot_transitions(ss, channel=None)` | `rho=None, carrier_offset=0, ppm=False`; nominal sticks, unit height without a supplied acquisition state or coherence magnitude with one |
+| `plot_transition_diagram(ss, channel=None)` | Internal-frame basis energies and allowed single-quantum connections |
+
+`spectral_peaks` uses magnitude prominence, not lineshape fitting. Finite
+acquisition windows, overlap and uncorrected phases can create extra peaks.
+A magnitude spectrum loses the sign of antiphase lines.
+If line broadening was requested at acquisition, the readout tuple still
+has the raw FID while its spectrum reflects the exponential window. A real spectrum is
+not necessarily purely absorptive unless correctly phased. A transition
+table is a nominal Hamiltonian interpretation, not a set of calibrated
+population estimates. A single-point ppm acquisition needs explicit
+spectral width to infer time metadata.
+
+### Circuit and physical pulse history
+
+```python
+sim = nmr.Simulator(ss, gate_amplitude=50000, history={
+    "gate": True, "pulse": True
+})
+sim.H(0)
+sim.CX(0, 1)
+vis.plot_circuit(sim)
+vis.plot_gate_pulses(sim, 1)
+vis.plot_rf_frequency(sim, reference="channel")
+```
+
+| Function | Required history | Options / meaning |
+|---|---|---|
+| `plot_circuit(sim)` | gate | Logical calls in execution order, not equal-time pulses |
+| `plot_pulses(sim)` | pulse | Physical real-time RF channel, gradient and delay lanes; `time_range=(start,end)` in seconds |
+| `plot_gate_pulses(sim, gate_index)` | gate + pulse | Linked primitive interval for a specific logical gate |
+| `plot_rf_amplitude(sim)` | pulse | `channel=None, time_range=None`; commanded nutation rate in Hz |
+| `plot_rf_phase(sim)` | pulse | `channel=None, time_range=None`; commanded phase in degrees |
+| `plot_rf_frequency(sim)` | pulse | `reference="channel"`, `"target"` or `"absolute"`; `channel=None, time_range=None`; signed frequency in Hz |
+| `plot_gradients(sim)` | pulse | `time_range=None`; recorded gradient strength in T/m |
+| `plot_gate_durations(sim)` | gate | Duration of each recorded gate |
+| `plot_pulse_durations(sim)` | pulse | Duration of each recorded primitive |
+| `gate_table(sim)` | gate | Copies of gate dictionaries |
+| `pulse_table(sim)` | pulse | Copies of pulse dictionaries enriched with signed carrier frequencies, offsets and phase in degrees |
+
+The graph uses recorded durations, not exaggerated pulse widths. Short events
+can appear as line markers at their start times, so zoom into a gate for
+details. Phase and frequency are only defined during RF events. Commanded
+RF parameters are not local calibrated amplitudes/phases; see the RF
+inhomogeneity plot and recorded Hamiltonian for the actual local model.
+Times printed in the returned tables are in seconds; physical RF phases
+retain their radian values as well as derived degree values.
+
+### State history
+
+These functions require `history={"state": True}` at run time. The points
+are recorded operation boundaries. Joining plotted markers is merely a
+visual guide and does not generate intermediate physics.
+
+| Function | Options / meaning |
+|---|---|
+| `plot_state_at(sim, index)` | `effective=None`; recorded snapshot, including initial state at index 0 |
+| `plot_population_evolution(sim)` | `states=None, effective=None`; select basis indices or plot all |
+| `plot_coherence_evolution(sim)` | `elements=None, component="both", effective=None`; choose (row,column) entries; defaults to (0,d−1) |
+| `plot_bloch_trajectory(sim)` | `spins=None, effective=None`; recorded reduced Bloch vectors; start/end markers |
+| `plot_purity_evolution(sim)` | `effective=None`; squared Hilbert–Schmidt norm, equal to purity for Hermitian states |
+| `plot_expectation_evolution(sim, operator)` | `effective=None`; full matrix or Pauli string, e.g. "ZZ" |
+| `plot_polarization_evolution(sim)` | `index=0`; population-derived PPS-equivalent epsilon, not a claim of a PPS |
+| `plot_pps_preparation(sim)` | `index=None`; physical population deviations and PPS error relative to the initial most populated basis or explicitly chosen target |
+| `animate_state(sim)` | `effective=None, interval=200` ms; returns FuncAnimation, not a Figure |
+
+The effective view of history uses the simulator's final PPS epsilon as a
+fixed reference for all frames. This is most meaningful after preparation.
+Use `effective=False` to inspect thermal and preparation snapshots. For
+PPS preparation with final bit flips, the default error trace follows the
+initial anchor; set `index` to the target computational basis index to
+track the target instead. Undefined errors (nonpositive polarization) are
+omitted. Animations use equal playback intervals regardless of physical
+event duration; saving GIF or MP4 requires the corresponding Matplotlib
+animation writer (e.g. Pillow or FFmpeg).
+
+### Hamiltonian visualization
+
+All Hamiltonians are stored in rad/s. The functions below default to
+`units="Hz"` (division by 2π); use `units="rad/s"` to keep angular units.
+Static terms use the nominal system; H_lab and H_internal are in different
+frames. H_total is only defined for recorded physical events.
+
+| Function | Options / meaning |
+|---|---|
+| `plot_hamiltonian(sim_or_ss)` | `term="H_internal", units="Hz"`; single static matrix |
+| `plot_hamiltonian_terms(sim_or_ss)` | `terms=None, units="Hz"`; separate scales for each static term so weak interactions are visible |
+| `plot_hamiltonian_at(sim, index)` | `term="H_total", endpoint="first", units="Hz"`; recorded matrix for first/last spatial region |
+| `plot_hamiltonian_evolution(sim)` | `term="H_total", endpoint="both", units="Hz"`; Frobenius norms in event frames, first/last endpoints |
+| `plot_energy_levels(ss)` | `term="H_internal", units="Hz"`; sorted nominal eigenvalues |
+| `plot_energy_evolution(sim)` | `term="H_total", endpoint="first", units="Hz"`; sorted eigenvalues at recorded events, not adiabatic eigenstate tracking |
+| `plot_couplings(ss)` | Symmetric J matrix in Hz |
+| `plot_coupling_graph(ss)` | Connectivity of nonzero scalar couplings, signed Hz labels |
+
+Static terms: H_lab, H_zeeman, H_cs, H_J, H_inhomogeneity and H_internal.
+Recorded events additionally contain H_rf, H_gradient and H_total.
+The three event/evolution inspection functions require Hamiltonian history.
+The endpoint selection is `"first"` or `"last"` except the norm plot, which
+also accepts `"both"`. Event-frame energy changes can reflect changes of
+reference frame, not physical energy absorption. Dense coupling graphs or
+large matrix plots can be visually crowded; select individual terms or
+reduce the basis size for inspection.
+
+### Tomography visualization
+
+```python
+reference = sim.rho.copy()
+reconstructed = sim.tomography(500, 32)
+
+vis.plot_tomography(reconstructed, epsilon=sim.epsilon)
+vis.compare_tomography(reference, reconstructed)
+metrics = vis.tomography_diagnostics(reference, reconstructed)
+```
+
+| Function | Meaning |
+|---|---|
+| `plot_tomography(reconstructed)` | Signed real/imaginary bars |
+| `compare_tomography(reference, reconstructed)` | Reference, reconstruction and their complex residual, common scale |
+| `plot_tomography_error(reference, reconstructed)` | Difference matrix with its own scale to expose small errors |
+| `tomography_diagnostics(reference, reconstructed)` | Individual state diagnostics, Frobenius residual, relative deviation error, maximum element error, squared Uhlmann fidelity and trace distance when both states are valid |
+
+All four functions accept `epsilon=None`. Supplying a nonzero physical PPS
+reference epsilon transforms both matrices to effective states consistently.
+Save the actual reference immediately before tomography. Physical-state
+fidelity can be near one simply because the thermal states are close to the
+identity; compare deviation-relative error or explicitly inspect the
+effective matrix instead. The diagnostic returns None for fidelity and
+trace distance when either matrix is nonphysical; it never performs
+positivity projection. The deviation-relative error is undefined for a
+maximally mixed reference, so it is returned as None.
+
+### Spatial sample, relaxation and noise
+
+These functions use the current spatial ensemble (not spatially resolved
+history). No extra history is required. The local quantities are normalized
+spin observables, not experimentally calibrated magnetization.
+
+| Function | Options / meaning |
+|---|---|
+| `plot_field_inhomogeneity(sim)` | Local B0 deviation relative to the nominal system, μT against sample position in mm |
+| `plot_rf_inhomogeneity(sim)` | Local multiplier including each channel's nominal RF amplitude calibration |
+| `plot_spatial_magnetization(sim)` | `spins=None, effective=False`; local X, Y, Z expectations |
+| `plot_spatial_phase(sim)` | `element=None, effective=False`; magnitude and phase of one matrix entry, default (0,d−1) |
+| `plot_ensemble_state(sim)` | `elements=None, component="both", effective=False`; selected matrix entries, defaults to (0,d−1) |
+| `plot_relaxation(ss)` | `duration=None, points=400`; illustrative isolated-spin normalized T1 recovery and T2 decay, not simulated measurement data |
+| `system_info(ss)` | Dictionary of species, couplings, shifts, fields, relaxation, frequencies, evolution mode |
+| `noise_info(sim)` | Dictionary of inhomogeneity, calibration, receiver noise, spatial settings, gradient and relaxation parameters |
+
+For an inhomogeneous experiment, specify the spatial grid sufficiently
+finely for the phase variation imposed by the largest gradient moment.
+The default adaptive grid is based on configured preparation/observation
+gradient parameters, not arbitrary larger custom pulses.
+
+### Original dashboard
+
 ```python
 reference = sim.rho.copy()
 t_ref = sim.time
-rho_tomo = sim.tomography(1500, 32)
-sim.observation_block()
-acq = sim.rho.copy()
-result = sim.readout(1500, 128, zero_fill=8)
-nmr.visualization.dashboard(
+rho_tomo = sim.tomography(500, 32)
+sim.observation_block(channel="H1")
+rho_acq = sim.rho.copy()
+result = sim.readout(500, 256, zero_fill=4, channel="H1")
+vis.dashboard(
     sim, readout=result, rho=reference, tomography_result=rho_tomo,
-    acquisition_rho=acq, reference_time=t_ref,
+    acquisition_rho=rho_acq, reference_time=t_ref,
     observation_start=t_ref, observation_end=sim.time,
-    spectral_width=1500, ppm=False, phase=0, carrier_offset=0,
-    filename="nmr_workbench.html", theme="dark", open_browser=True
+    channel="H1", spectral_width=500,
+    filename="nmr_workbench.html", theme="dark"
 )
 ```
 
-`dashboard()` returns an absolute Path. All computations above precede
-export. If no readout/tomography/reference is supplied the viewer does not
-generate one. Provide the real metadata matching each acquisition; channel
-can be specified for a single tuple, separate per-channel values can be
-passed as mappings. The generated HTML embeds the data and JavaScript for
-offline viewing, with dark/light mode and accent colors. Keep
-`src/workbench.html` as the unrendered template beside `visualization.py`.
-Do not overwrite that template. Disabled history views display their
-enable-history messages; spectral and tomography views require their
-respective input data independently of history flags. The matrices in the
-overview distinguish captured simulated and reconstructed state, physical
-and effective state when ε is available.
+This example assumes H1 is a configured channel. `dashboard()` returns an
+absolute Path. Its API and existing offline HTML template are unchanged.
+For experiments on multiple independent copies, pass a readout dictionary
+and matching per-channel acquisition-state/metadata dictionaries. The
+single simulator's history and time markers describe only that simulator,
+not all independent copies. `open_browser=False` exports without opening
+a browser. Keep `src/workbench.html` as the unrendered template next to
+`visualization.py`; never overwrite it.
 
-For a direct Python plot:
-
-```python
-fig = nmr.visualization.plotmatrix(sim.rho, title="Physical density matrix",
-                                   theme="dark", filename="rho.png", show=False)
-```
-
-The function returns a Matplotlib Figure, with real/imaginary signed bars
-and common zero-centered scale. Use `limit` for an explicit symmetric
-scale that does not clip the plotted matrix. Close the figure when done.
+Disabled history views in the workbench explain which setting to enable.
+Standalone history-dependent functions raise a descriptive ValueError for
+missing or empty history. Spectroscopy and tomography never require
+history, and disabled data are never reconstructed or synthesized.
 
 ## 10. Capacity and known limitations
 
@@ -526,10 +787,15 @@ scale that does not clip the plotted matrix. Close the figure when done.
 | 6 | 64 | 4097 | 256.13 MiB |
 | 7 | 128 | 16385 | 4.00 GiB |
 
-These are lower bounds for one array, not peak-memory measurements. FID
-currently evolves each sample at every dwell; without caching, identical
-region Hamiltonians and dwell propagators are repeatedly computed. Exact
-Lindblad with 401 spatial points and many FID samples is therefore slow.
+These are lower bounds for one array, not peak-memory measurements.
+FID acquisition groups regions with identical free-evolution and detector
+parameters and averages their density matrices before acquisition. This uses
+the linearity of each local evolution map and detector expectation and is
+not an approximation. Distinct acquisition models are still propagated
+separately. The solver still reconstructs its propagator at every dwell;
+long acquisitions with B0 inhomogeneity and full spatial sampling can be
+slow. B1-only variation does not alter the free-evolution Hamiltonian,
+although it changes the regional states before acquisition.
 The workbench itself is an exporter/viewer, not a physics solver. No finite
 suite can establish agreement with every experimental sample. Match
 actual experimental parameters and compare measured spectra before claiming
