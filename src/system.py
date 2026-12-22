@@ -1,5 +1,6 @@
 import numpy as np
 from scipy import constants
+from . import backend
 
 HBAR = constants.hbar
 KB = constants.Boltzmann
@@ -38,7 +39,7 @@ GYROMAGNETIC_RATIOS = {
 }
 
 class SpinSystem:
-    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad", split_step=1e-3):
+    def __init__(self, species, B0, chemical_shifts, T1, T2, temperature=300, evolution_mode="lindblad", split_step=1e-3, lindblad_solver="auto", device="cpu"):
         """
         __init__
             nucleus	            Common nuclear species	                    String      (str)
@@ -49,6 +50,8 @@ class SpinSystem:
             temperature	        System temperature	                        K           (float)
             evolution_mode      unitary/exponential/lindblad                String      (str)
         """
+        backend.module(device)
+        self.device = device
 
         self.chemical_shifts = np.atleast_1d(np.asarray(chemical_shifts, dtype=float))
         self.nucleus_species = handle_scalar_parameter(species, self.n)
@@ -94,6 +97,11 @@ class SpinSystem:
             raise ValueError("Unknown evolution mode")
         self.evolution_mode = evolution_mode
         self.split_step = split_step
+
+        if lindblad_solver not in ("auto", "dense", "block", "sparse", "matrix_free"):
+            raise ValueError("Unknown Lindblad solver")
+
+        self.lindblad_solver = lindblad_solver
         self.rf_amplitude_error = {ch: 0.0 for ch in self.channels}
         self.rf_phase_error = {ch: 0.0 for ch in self.channels}
     

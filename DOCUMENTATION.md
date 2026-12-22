@@ -16,7 +16,7 @@ import src as nmr
 ss = nmr.SpinSystem(
     species=["H1", "C13"], B0=9.4, chemical_shifts=[8.02, 79.19],
     T1=[9.9, 18.5], T2=[3.3, 0.3], temperature=300,
-    evolution_mode="lindblad", split_step=1e-3
+    evolution_mode="lindblad", split_step=1e-3, lindblad_solver="auto", device="cpu"
 )
 ss.add_coupling(0, 1, 215)
 ```
@@ -30,6 +30,8 @@ ss.add_coupling(0, 1, 215)
 | `temperature` | Positive temperature in K, default 300 |
 | `evolution_mode` | `"lindblad"` (default), `"exponential"`, `"unitary"` |
 | `split_step` | Maximum approximate Strang-splitting step in s; default 1 ms; unused in exact mode |
+| `lindblad_solver` | `"auto"` (default), `"dense"`, `"block"`, `"sparse"`, `"matrix_free"` |
+| `device` | `"cpu"` (default) or `"cuda"`; CUDA requires optional CuPy and a working NVIDIA driver |
 
 `add_coupling(i,j,J)` sets symmetric scalar coupling in Hz; it accepts signed J,
 rejects self-coupling and replaces an existing value. `get_coupling(i,j)`
@@ -132,7 +134,7 @@ For time-independent H the unitary evolution is
 $`\displaystyle U(\tau)=e^{-iH\tau},\qquad \rho'=U\rho U^\dagger.`$
 
 The default Lindblad mode solves the piecewise-constant master equation
-with a dense matrix exponential.
+with an augmented matrix exponential or exponential action, depending on the selected solver.
 
 $`\displaystyle \dot\rho=-i[H,\rho]+\sum_l\left(L_l\rho L_l^\dagger-\tfrac{1}{2} \{L_l^\dagger L_l,\rho\}\right).`$
 
@@ -159,9 +161,46 @@ It is an approximation when H and relaxation do not commute; convergence
 must be checked for long/driven pulses. `"unitary"` omits relaxation
 deliberately. Both are optional analysis modes, not defaults.
 
+### Exact Lindblad solvers and caching
+
+The solver choices retain the same constant-H master equation, subject to
+floating-point and exponential-action tolerances. The augmented operator
+preserves the trace coordinate and avoids subtractive loss of the small
+thermal deviation.
+
+| Solver | Method | Scope |
+|---|---|---|
+| `DENSE` | Form and exponentiate the full augmented generator | Small systems or selected stiff cases |
+| `BLOCK` | Identify connected generator components and exponentiate independent blocks, factoring common oscillation | Diagonal H only; no transverse RF |
+| `SPARSE` | CSR augmented generator and SciPy exponential action | No full dense exponential |
+| `MATRIX_FREE` | Apply the generator and its adjoint through spin-space matrix products using a LinearOperator | Avoids storing the Liouville generator |
+| `AUTO` | d ≤ 8 dense; diagonal d ≤ 128 block; phase-span criterion > 200 and d ≤ 32 dense; otherwise d ≤ 128 sparse and larger matrix-free | Heuristic, not a universal fastest-solver guarantee |
+
+The phase-span criterion uses `2*t*max(sum(abs(H), axis=1))`. Large phase
+spans may make action methods slow. Explicit solver selection overrides the
+heuristic. Forcing block mode for non-diagonal H raises ValueError.
+
+`prepare_evolution(H,t,ss)` builds a callable, reused for identical
+Hamiltonian bytes, duration, evolution mode, solver, device and relevant
+relaxation/splitting parameters. The bounded process-wide LRU retains
+at most 1,024 entries within an estimated 64 MiB map-storage budget.
+These bounds are not peak RAM or VRAM guarantees. Use
+`clear_propagator_cache()` before cold timing or to discard retained maps.
+Batched inputs have shape (...,d,d).
+
+CPU uses NumPy/SciPy. Optional CUDA uses CuPy and cupyx for dense
+exponentiation and array operations; block exponentials are constructed on
+CPU and applied on the selected array backend. Sparse and matrix-free
+methods use SciPy and fall back to CPU with a warning when CUDA was requested.
+Public simulator state, histories, tomography and readouts are NumPy arrays.
+No real-GPU performance guarantee follows from CPU validation; run the
+optional GPU example locally.
+
 Module APIs: `evolution.propagator(H,t)`, `apply_unitary(rho,U)`,
 `relaxation_operators(ss)`, `evolve_relaxation(rho,H,t,ss)`,
-`exponential_relaxation(rho,t,ss)`, `evolve(rho,H,t,ss)`.
+`exponential_relaxation(rho,t,ss)`, `evolve(rho,H,t,ss)`,
+`prepare_evolution(H,t,ss)`, `prepare_lindblad(H,t,ss,solver=None)`,
+`clear_propagator_cache()`.
 
 ## 4. Simulator and spatial ensemble
 
@@ -178,8 +217,8 @@ sim = nmr.Simulator(
 
 Parameters after `bitstring` are keyword-only. `gate_amplitude` is required,
 in Hz (positive scalar or length-n vector); no implicit choice of gate power.
-Use positive finite amplitudes/durations and valid indices even where the
-current code lacks complete guards.
+Amplitudes must be finite and positive; durations finite and nonnegative.
+Use valid spin indices and physically meaningful RF/gradient settings.
 
 | Spatial/noise parameter | Meaning |
 |---|---|
@@ -190,7 +229,7 @@ current code lacks complete guards.
 | `rf_inhomogeneity` | Peak-to-peak fractional linear RF scale span; 0 ≤ value < 2 |
 | `receiver_noise` | Complex Gaussian noise RMS in native signal units; default zero |
 | `seed` | NumPy random seed for readout/tomography receiver noise |
-| `history` | Optional dict of any enabled history keys |
+| `history` | Optional mapping of recognized history keys to Boolean flags |
 
 Spatial midpoint $`z_m=[(m+1/2)/M-1/2]L`$.
 Each region has separate density matrix and local field
@@ -212,8 +251,8 @@ wall-clock computation time. Readout and tomography do not advance it.
 
 `sim.reset(initialization="thermal", bitstring=None)` resets time and history
 and returns to equilibrium, or calls physical prepare when `"pps"`.
-Only `"thermal"` and `"pps"` are supported. The current unused `rho` and
-`epsilon` arguments to reset do **not** implement custom-state initialization.
+Only `"thermal"` and `"pps"` are supported. Legacy `rho` and
+`epsilon` arguments to reset are rejected when non-None; custom-state injection is not supported.
 There is no `"pure"` or `"custom"` simulator mode.
 
 $`\displaystyle \rho_{\mathrm{th}}=\frac{e^{-\beta\hbar H_{\mathrm{lab}}}} {\mathrm{Tr}(e^{-\beta\hbar H_{\mathrm{lab}}})}`$
@@ -343,9 +382,11 @@ result = sim.readout(
 
 `readout()` does **not** excite the sample, alter density matrices, advance the
 sequence clock, or create histories. It does advance its receiver-noise RNG
-when noise is enabled. With one channel it returns a tuple
-`(times,fid,frequencies,spectrum)`; with several and channel=None it returns
-a dictionary mapping species to tuples; a named channel returns only its tuple.
+when noise is enabled. With one channel it returns a `ReadoutResult` containing `times`, `raw_fid`,
+`processed_fid`, `frequencies`, `spectrum` and `line_broadening`. With several
+and channel=None it returns a dictionary mapping species to these objects;
+a named channel returns a single object. Four-item unpacking/indexing is
+backward compatible: `(times, raw_fid, frequencies, spectrum)`.
 
 The convention in the current implementation is
 $`\Delta t=1/(2\,SW)`$, so SW is the positive half-width in Hz.
@@ -386,9 +427,10 @@ f2, spec2 = nmr.spectroscopy.spectrum(
 # offset and channel as the original acquisition.
 ```
 
-An optional windowed FID itself can be obtained with
-`spectroscopy.apodize(fid, dwell_time, line_broadening=1.0)`, which
-returns a new array.
+The processed FID is available directly as `data.processed_fid`; the raw
+FID is `data.raw_fid`. To reprocess already acquired data,
+`spectroscopy.apodize(fid, dwell_time, line_broadening=1.0)` returns a new
+array. `spectrum(..., return_processed=True)` also returns the processed FID.
 
 Receiver noise is drawn after the ensemble average:
 $`\eta=\sigma(\mathcal{N}(0,1)+i\mathcal{N}(0,1))/\sqrt{2}`$.
@@ -404,7 +446,7 @@ Module APIs: `spectroscopy.detection_operator(ss,channel)`,
 `signal(rho,detector)`, `fid(rho,ss,dwell_time,time_domain_points,channel,carrier_offset=0)`,
 `fid_ensemble(rhos,spatial_systems,dwell_time,time_domain_points,channel,carrier_offset=0)`,
 `apodize(fid_signal,dwell_time,line_broadening=0.0)`,
-`spectrum(fid_signal,dwell_time,n_fft=None,phase=0,*,line_broadening=0.0)`,
+`spectrum(fid_signal,dwell_time,n_fft=None,phase=0,*,line_broadening=0.0,return_processed=False)`,
 `frequency_to_ppm(frequencies,ss,channel)`, `transitions(rho,ss,channel,carrier_offset=0)`,
 `add_receiver_noise(signal,noise_std,rng)`. Transition labels represent
 nominal weak-coupling lines; actual broadened/overlapped peaks need not
@@ -432,9 +474,9 @@ There is no maximum-likelihood positivity projection or physicality constraint;
 noise/ill-conditioning can cause negative eigenvalues. The estimator uses
 a shared calibration input across spatial regions. If the actual regional
 states differ and correlate with their local Hamiltonians, the regional
-average need not be exactly identifiable by this model. With zero configured
-field/RF inhomogeneity it acquires from the average state, which is valid
-for identical local acquisition maps. Receiver noise is included in actual
+average need not be exactly identifiable by this model. Regions with identical actual local acquisition and RF models are grouped
+and their density matrices averaged before acquisition. The grouping uses
+the region-specific settings, not only the original constructor flags. Receiver noise is included in actual
 measurements, not the theoretical calibration.
 
 `tomography.measurement_settings(n)`, `pauli_basis(n)`,
@@ -444,6 +486,12 @@ measurements, not the theoretical calibration.
 and `reconstruct(measurements,matrix,reference,basis)` are the module
 building blocks. Full calibration grows as approximately $`4^n 3^n`$
 settings times channels, points and region count, before matrix costs.
+The optimized calibration constructs the linear FID response on matrix-unit
+inputs in bounded batches, shares that response across Pauli calibration
+states and analysis settings, and batches their physical pre-rotations.
+This avoids repeating each full FID propagation for each calibration state.
+The response is still large: d² × channels × time-domain points, plus the
+measurement matrix with 3^n settings and d²−1 columns.
 
 ## 8. Optional histories
 
@@ -537,8 +585,8 @@ only the Pauli strings or spins of interest.
 
 ### Spectroscopy
 
-Readout functions accept either a single `(times,fid,frequencies,spectrum)`
-tuple or a dictionary of channel names to tuples. `channel=None` includes
+Readout functions accept a `ReadoutResult`, a mapping of channel names to
+results, or legacy four-item tuples (raw FID only). `channel=None` includes
 all entries; set `channel="H1"` (or any supported channel) to select a
 dictionary entry or label a single tuple. `ppm=True` describes an already
 converted axis, placing the larger ppm value on the left; it does not
@@ -548,7 +596,7 @@ are displayed in milliseconds; the input arrays remain in seconds.
 | Function | Options / meaning |
 |---|---|
 | `plot_readout(data)` | `view="both"`, `"fid"` or `"spectrum"`; `component="both"`, `"real"`, `"imaginary"` or `"magnitude"`; `imaginary=False` is shorthand for real only when no component is given |
-| `plot_fid(data)` | FID only; same component/channel options |
+| `plot_fid(data)` | FID only; same component/channel options; `pre_broadening` and `post_broadening` options |
 | `plot_spectrum(data)` | Spectrum only; same component/channel/ppm options |
 | `plot_fid_envelope(data)` | FID magnitude, including beat modulation; not a fitted exponential envelope |
 | `plot_spectrum_phase(data)` | `threshold=.01, unwrap=False`; phase in degrees, mask bins below the selected relative magnitude |
@@ -562,8 +610,12 @@ are displayed in milliseconds; the input arrays remain in seconds.
 `spectral_peaks` uses magnitude prominence, not lineshape fitting. Finite
 acquisition windows, overlap and uncorrected phases can create extra peaks.
 A magnitude spectrum loses the sign of antiphase lines.
-If line broadening was requested at acquisition, the readout tuple still
-has the raw FID while its spectrum reflects the exponential window. A real spectrum is
+The default FID panel shows `processed_fid`. Use
+`pre_broadening=True, post_broadening=False` for raw only, or both True for
+separate panels; the spectrum always matches the stored processed result.
+A legacy tuple lacks the processed FID, so requesting it raises ValueError
+rather than mislabeling the raw data. Other spectral-only helpers accept
+legacy tuples. A real spectrum is
 not necessarily purely absorptive unless correctly phased. A transition
 table is a nominal Hamiltonian interpretation, not a set of calibrated
 population estimates. A single-point ppm acquisition needs explicit
@@ -767,11 +819,13 @@ history, and disabled data are never reconstructed or synthesized.
   static sample model, local T1/T2, no strong-coupling transverse J terms,
   cross-relaxation, exchange, molecular diffusion, hardware pulse shaping,
   colored/drifting noise or calibrated receiver response.
-- **Input guards:** current code does not comprehensively reject invalid
-  amplitude, spectral width, sample/acquisition settings, or unknown history
-  keys. Pass finite positive amplitudes, widths, TD, FFT length and intended
-  history flags; avoid relying on invalid-input behavior. Reset's rho/epsilon
-  are unused.
+- **Input guards:** positive finite gate/rotation amplitudes, acquisition widths,
+  positive integer sample counts and zero-fill, finite pulse parameters,
+  nonnegative durations, PPS tolerances/budgets and recognized Boolean history
+  flags are checked at the public entry points. Signed gradient moments and
+  manual physical RF parameters are allowed. Non-None reset rho/epsilon are
+  rejected. This is not exhaustive validation of arbitrary internal matrices
+  or post-construction mutations.
 - **Memory/runtime:** d=2^n, M region matrices require M d² complex entries,
   and one dense augmented Lindblad matrix requires (4^n+1)² complex entries.
   Its exponentiation requires additional matrices and approximately cubic
@@ -792,11 +846,26 @@ FID acquisition groups regions with identical free-evolution and detector
 parameters and averages their density matrices before acquisition. This uses
 the linearity of each local evolution map and detector expectation and is
 not an approximation. Distinct acquisition models are still propagated
-separately. The solver still reconstructs its propagator at every dwell;
-long acquisitions with B0 inhomogeneity and full spatial sampling can be
-slow. B1-only variation does not alter the free-evolution Hamiltonian,
+separately. Each local dwell propagator is prepared once and reused for the
+entire FID; multiple detectors use the same propagated state. Sparse and
+matrix-free action methods still evaluate the action for each dwell. Long
+acquisitions with distinct B0 models can remain slow. B1-only variation does not alter the free-evolution Hamiltonian,
 although it changes the regional states before acquisition.
 The workbench itself is an exporter/viewer, not a physics solver. No finite
 suite can establish agreement with every experimental sample. Match
 actual experimental parameters and compare measured spectra before claiming
 instrument-level realism.
+
+
+### Benchmarking and computational limits
+
+Compare physical-scale density deviations, complex FIDs and processed
+spectra with the same parameters, spatial grid, excitation and acquisition
+settings. Pure-state fidelity alone is not adequate to assess a physical
+thermal NMR model. For timing, disable unnecessary history/plots, distinguish
+cold map construction from warm application, and report solver, spin count,
+spatial grid, acquisition size and threading. The heavy examples demonstrate
+scalability of selected experiments, not a bound on selective control.
+The CPU solvers can evolve substantially larger spin systems than dense
+Liouville exponentiation alone, but tomography, pulse selectivity, PPS
+connectivity and spatial resolution remain independent limitations.

@@ -1,6 +1,6 @@
 import numpy as np
 from dataclasses import dataclass
-from . import system, operators, state, hamiltonian, evolution
+from . import system, operators, state, hamiltonian, evolution, backend
 
 @dataclass
 class ReadoutResult:
@@ -30,34 +30,56 @@ def signal(rho, detector):
     # Real and imaginary components represent transverse X and Y magnetization.
     return state.expectation(rho, detector)
 
-def fid(rho, spin_system, dwell_time, time_domain_points, channel, carrier_offset=0):
+def fid_channels(rho, spin_system, dwell_time, time_domain_points, channels=None, carrier_offset=0):
+    ss = spin_system
+
+    if not np.isfinite(dwell_time) or dwell_time <= 0:
+        raise ValueError("Dwell time must be finite and positive")
+    if not isinstance(time_domain_points, (int, np.integer)) or isinstance(time_domain_points, (bool, np.bool_)) or time_domain_points <= 0:
+        raise ValueError("Time-domain points must be a positive integer")
+
+    original = backend.array_module(rho)
+
+    channels = ss.channels if channels is None else list(channels)
+
+    if not channels or any(ch not in ss.channels for ch in channels):
+        raise ValueError("Unknown or empty detection channel selection")
+    if not np.isfinite(carrier_offset):
+        raise ValueError("Carrier offset must be finite")
+
     times = np.arange(time_domain_points)*dwell_time
-    detector = detection_operator(spin_system, channel)
-    H = hamiltonian.internal(spin_system)
-    out = np.zeros(time_domain_points, dtype=complex)
-    for k, t in enumerate(times):
-        out[k] = signal(rho, detector)*np.exp(-2j*np.pi*carrier_offset*t)
+
+    H = hamiltonian.internal(ss)
+
+    step = evolution.prepare_evolution(H, dwell_time, ss) if time_domain_points > 1 else None
+
+    xp = getattr(step, "xp", original)
+    advance = getattr(step, "native", step)
+
+    rho = backend.asarray(rho, xp)
+    detectors = xp.asarray(np.stack([detection_operator(ss, ch) for ch in channels]))
+
+    out = xp.zeros(rho.shape[:-2] + (len(channels), time_domain_points), dtype=complex)
+
+    for k in range(time_domain_points):
+        out[..., k] = xp.einsum("...ij,cji->...c", rho, detectors)
+
         if k+1 < time_domain_points:
-            rho = evolution.evolve(rho, H, dwell_time, spin_system)
-    return times, out
+            rho = advance(rho)
+
+    out *= xp.asarray(np.exp(-2j*np.pi*carrier_offset*times))
+
+    return times, backend.asarray(out, original)
+
+def fid(rho, spin_system, dwell_time, time_domain_points,channel, carrier_offset=0):
+    times, out = fid_channels(rho, spin_system, dwell_time, time_domain_points, channels=[channel], carrier_offset=carrier_offset)
+    return times, out[..., 0, :]
 
 def _acquisition_key(ss):
-    """Parameters governing free evolution and detection; RF is not applied."""
-    return (
-        tuple(ss.nucleus_species), tuple(ss.gamma),
-        ss.B0, tuple(ss.chemical_shifts), tuple(sorted(ss.couplings.items())),
-        ss.field_offset, ss.temperature, tuple(ss.T1), tuple(ss.T2),
-        ss.evolution_mode, ss.split_step,
-    )
+    return (tuple(ss.nucleus_species), tuple(ss.gamma), ss.B0, tuple(ss.chemical_shifts), tuple(sorted(ss.couplings.items())), ss.field_offset, ss.temperature, tuple(ss.T1), tuple(ss.T2), ss.evolution_mode, ss.split_step, ss.lindblad_solver, ss.device)
 
 def fid_ensemble(rhos, spatial_systems, dwell_time, time_domain_points,
                  channel, carrier_offset=0):
-    """Acquire the spatial mean, combining only identical local evolution models.
-
-    Linearity permits averaging input density matrices before free evolution
-    within each group. Different B0 offsets, relaxation, or Hamiltonians
-    remain separate. RF calibration and B1 scale do not affect free evolution.
-    """
     if len(rhos) != len(spatial_systems) or not len(rhos):
         raise ValueError("Invalid spatial ensemble")
     groups = {}
@@ -78,11 +100,6 @@ def fid_ensemble(rhos, spatial_systems, dwell_time, time_domain_points,
     return times, out
 
 def apodize(fid_signal, dwell_time, line_broadening=0.0):
-    """Return a copy of the FID with exponential line broadening (LB in Hz).
-
-    s_LB(t) = s(t) * exp(-pi * LB * t). This is signal processing, not
-    additional physical relaxation. The original FID is not modified.
-    """
     lb = float(line_broadening)
     if not np.isfinite(lb) or lb < 0:
         raise ValueError("line_broadening must be finite and nonnegative (Hz)")

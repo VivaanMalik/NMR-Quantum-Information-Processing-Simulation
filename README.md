@@ -17,7 +17,9 @@ python main.py
 ```
 
 Dependencies: NumPy, SciPy and Matplotlib; a modern browser for the standalone
-HTML workbench. There is no web server. Dense matrix exponentials are often
+HTML workbench. There is no web server. CPU operation does not require CuPy.
+CUDA is optional (for example, install `cupy-cuda12x` for a compatible CUDA 12
+installation and NVIDIA driver). See the solver guide below. Dense matrix exponentials are often
 faster with a single BLAS thread for small spin systems:
 
 ```bash
@@ -53,8 +55,11 @@ transverse coherence; use a pulse or `observation_block()` explicitly if needed.
 - Thermal initialization, physical transition-selective pulse/gradient PPS
   preparation of computational-basis targets when feasible. No ideal reset.
 - RX, RY, RZ, X, Y, Z, H, S, T, CX and CZ via finite pulse sequences.
-- Exact constant-H Lindblad propagation (default); optional Strang-split
-  local relaxation or unitary evolution for comparison.
+- Constant-H Lindblad propagation (default), using dense, block-diagonal,
+  sparse or matrix-free exponential methods without a time-splitting approximation.
+  Optional Strang-split local relaxation or unitary evolution for comparison.
+- Cached propagators, batched spatial evolution and reusable tomography
+  acquisition maps; optional CUDA acceleration for supported operations.
 - Spatial B0/B1 variation, transmitter amplitude/phase calibration errors,
   gradients, and complex receiver noise; separate species FIDs/spectra.
 - Tomography from physically acquired FIDs and calibrated linear inversion,
@@ -72,7 +77,9 @@ src/
   system.py                      SpinSystem, species, parameters and units
   operators.py                   Spin operators and tensor embedding
   hamiltonian.py                 Laboratory, rotating and transmitter frames
-  evolution.py                   Propagators and relaxation
+  evolution.py                   Cached propagators and relaxation
+  lindblad.py                    Exact block, sparse and matrix-free solvers
+  backend.py                     CPU/CUDA array and solver dispatch
   pulses.py                      RF, delay and gradient primitives
   gates.py                       Pulse-based gate decompositions
   state.py                       Thermal/PPS preparation and state analysis
@@ -139,16 +146,73 @@ vis.plot_readout(data, channel="H1")
 ```
 
 Line broadening multiplies the acquired FID by an exponential window before
-the FFT. The returned FID remains the raw acquired signal. The spectrum
+the FFT. Each `ReadoutResult` retains `raw_fid` and `processed_fid`; four-item
+unpacking still returns the raw FID. The spectrum
 has reduced truncation ringing and usually lower displayed noise at the
 cost of broader lines. This is signal processing, not additional physical
 relaxation. Reprocess an existing FID with `spectroscopy.spectrum()` to
 compare different line-broadening values without acquiring again.
 
+Use the stored arrays directly, without repeating the readout or passing LB
+again:
+
+```python
+vis.plot_readout(data, pre_broadening=True, post_broadening=True)
+raw = data.raw_fid
+processed = data.processed_fid
+```
+
+The default plot shows the processed FID and spectrum. Selecting both FID
+flags displays separate raw/processed panels for each channel.
+
+## Performance and solver selection
+
+```python
+ss = nmr.SpinSystem(["H1", "C13"], 9.4, [8.02, 79.19], T1=[9.9, 18.5], T2=[3.3, 0.3], evolution_mode=nmr.EVOLUTION_MODE.LINDBLAD, lindblad_solver=nmr.LINDBLAD_SOLVER.AUTO, device=nmr.DEVICE.CPU)
+```
+
+- `AUTO` selects a solver based on Hilbert dimension, diagonal structure and
+  phase span. Use the default for general experiments.
+- `DENSE` stores an augmented Liouville-space exponential; useful for small
+  systems, but memory grows as 16^n.
+- `BLOCK` exponentiates independent blocks for diagonal Hamiltonians (delays
+  and gradients); it rejects a non-diagonal RF Hamiltonian.
+- `SPARSE` and `MATRIX_FREE` compute exponential action without forming the
+  full dense exponential; very large phase spans can remain slow.
+- `device=nmr.DEVICE.CUDA` requires compatible CuPy and CUDA hardware.
+  Sparse and matrix-free propagation fall back to CPU. Public states and
+  readouts remain NumPy arrays. GPU speedups depend on workload and should
+  be measured locally.
+
+Automatic grouping, caching and batch operations preserve the same model.
+Keep history disabled unless needed. Exact grouping cannot merge distinct
+B0/relaxation models; tomography also distinguishes RF conditions. Use
+`nmr.evolution.clear_propagator_cache()` for cold-cache timing. See
+[capacity and limitations](DOCUMENTATION.md#10-capacity-and-known-limitations).
+
+### Representative CPU timing
+
+Measured on an Intel Xeon Platinum 8573C with one BLAS thread, as the
+median of two runs per workload. The baseline is the earlier pulse-based
+implementation before optimization, not the BASIC simulator. These are
+wall-clock measurements with the same physical experiment settings.
+
+| Workload | Earlier (s) | Optimized (s) | Speedup |
+|---|---:|---:|---:|
+| 5,120-point FID | 3.376 | 0.048 | 70.5× |
+| 401-region H/C circuit | 6.592 | 0.018 | 366.2× |
+| 201-region PPS + circuit, all histories | 6.466 | 1.204 | 5.4× |
+| 5-region noisy tomography | 16.487 | 0.057 | 290.4× |
+| 20-region noisy readout, 512 points | 6.267 | 0.115 | 54.4× |
+
+The compared state deviations and complex FIDs agree to floating-point
+precision. This is a workload-specific CPU result, not a GPU claim or a
+guarantee for all experiments.
+
 ## Examples
 
-Replace the old `examples/` directory with the supplied archive. Run from
-the repository root as modules.
+Run from the repository root as modules. Keep the existing clean and noisy
+directories, and add the optional heavy examples alongside them.
 
 ### Clean: relaxation retained; no added field/RF or receiver errors
 
@@ -186,3 +250,19 @@ to evolving each region separately and averaging the signals. Distinct B0
 offsets and relaxation parameters still require separate evolution.
 All examples use default Lindblad evolution; "clean" does not imply ideal
 gates, zero relaxation, or perfect spin selectivity.
+
+
+### Heavy: larger computational workloads
+
+| Command | Experiment |
+|---|---|
+| `python -m examples.heavy.large_spatial_bell` | 1,001 regions, PPS, Bell tomography and long FIDs |
+| `python -m examples.heavy.noisy_tomography` | 101 distinct spatial models, receiver noise and tomography |
+| `python -m examples.heavy.four_spin_tomography` | Four species, 81 settings and 255 coefficients |
+| `python -m examples.heavy.six_spin_spectroscopy` | Six coupled protons and 4,096 FID samples |
+| `python -m examples.heavy.solver_comparison` | Five-spin dense, sparse, matrix-free and automatic solver comparison |
+| `python -m examples.heavy.gpu_validation` | Optional CPU/CUDA comparison; skips without CUDA |
+
+These workloads are not guarantees of arbitrary-state preparation, selective
+homonuclear gates or large-system tomography. Increase spatial, time and
+spin resolution only after checking convergence and memory.

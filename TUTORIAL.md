@@ -78,7 +78,15 @@ vis.plot_readout(data)
 
 LB is in Hz. This applies an exponential window to the FID before the FFT,
 which reduces truncation ringing and late-time noise at the cost of broader
-peaks. The returned FID stays raw and the physical T2 stays unchanged.
+peaks. Both arrays are retained in the readout; physical T2 stays unchanged.
+To show the raw FID and windowed FID in separate panels, use:
+
+```python
+vis.plot_readout(data, pre_broadening=True, post_broadening=True)
+raw, processed = data.raw_fid, data.processed_fid
+```
+
+No second line-broadening parameter or readout is required.
 To compare processing on identical noisy data, run
 `python -m examples.noisy.line_broadening`.
 
@@ -150,3 +158,46 @@ without opening blocking windows, then call `matplotlib.pyplot.show()` once.
 The dashboard retains its own dark/light setting and does not perform
 additional physical evolution. Pass explicit readout arrays, acquisition
 states and tomography results when displaying those views.
+
+
+
+## 8. Larger experiments and optional CUDA
+
+The default exact Lindblad mode uses automatic solver selection. Choose an
+explicit solver when investigating performance:
+
+```python
+ss = nmr.SpinSystem("H1", 9.4, [1, 30, 60, 90, 120], T1=6, T2=0.5, lindblad_solver=nmr.LINDBLAD_SOLVER.SPARSE, device=nmr.DEVICE.CPU)
+sim = nmr.Simulator(ss, gate_amplitude=50000, spatial_points=1)
+sim.rotation_pulse(0, np.pi/2, 50000)
+sim.delay(0.001)
+data = sim.readout(25000, 1024, channel="H1")
+vis.plot_readout(data)
+```
+
+This is a thermal five-spin pulse experiment, not a demonstration that all
+five proton spins can be individually controlled. Choose acquisition bandwidth
+to cover the chemical-shift and coupling range.
+
+`AUTO` chooses dense for small systems, block propagation for diagonal
+Hamiltonians, and sparse/matrix-free exponential action for suitable larger
+systems. Explicit `BLOCK` cannot execute transverse RF pulses. For a
+compatible NVIDIA system, install the optional CuPy wheel for its CUDA
+version and set `device=nmr.DEVICE.CUDA`; sparse/matrix-free methods still
+run on CPU. Try the CPU version first, and compare on your own hardware.
+
+For large ensembles, use only the history categories you need; otherwise
+leave `history=None`. Identical local models use exact batch/average
+shortcuts; distinct B0/B1 conditions remain separate where physically
+required. Use the examples below to explore the scaling:
+
+- `python -m examples.heavy.large_spatial_bell`
+- `python -m examples.heavy.noisy_tomography`
+- `python -m examples.heavy.four_spin_tomography`
+- `python -m examples.heavy.six_spin_spectroscopy`
+- `python -m examples.heavy.solver_comparison`
+- `python -m examples.heavy.gpu_validation`
+
+For controlled cold-cache comparisons, call
+`nmr.evolution.clear_propagator_cache()` before starting a timer. Do not
+interpret the simulator's physical evolution time as wall-clock runtime.

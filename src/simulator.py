@@ -15,6 +15,11 @@ class Simulator:
         self.spin_system = spin_system
         self.gate_amplitude = system.handle_scalar_parameter(gate_amplitude, spin_system.n).astype(float)
 
+        if not np.all(np.isfinite(self.gate_amplitude)) or np.any(self.gate_amplitude <= 0):
+            raise ValueError("Gate amplitudes must be finite and positive")
+        if not np.isfinite(gradient_strength) or not np.isfinite(gradient_duration) or gradient_duration < 0:
+            raise ValueError("Invalid gradient parameters")
+
         self.gradient_strength = gradient_strength
         self.gradient_duration = gradient_duration
 
@@ -30,7 +35,7 @@ class Simulator:
         if not np.isfinite(sample_length) or sample_length <= 0:
             raise ValueError("Invalid sample length")
         if spatial_points is not None:
-            if not isinstance(spatial_points, (int, np.integer)) or spatial_points <= 0:
+            if not isinstance(spatial_points, (int, np.integer)) or isinstance(spatial_points, (bool, np.bool_)) or spatial_points <= 0:
                 raise ValueError("Invalid spatial point count")
         if not np.isfinite(field_inhomogeneity) or field_inhomogeneity < 0:
             raise ValueError("Invalid field inhomogeneity")
@@ -53,11 +58,11 @@ class Simulator:
         self.history = sequence.create_history(history)
         self.reset(initialization, bitstring)
 
-    def reset(self, initialization="thermal", bitstring=None, rho=None, epsilon=None):
+    def reset(self, initialization="thermal", bitstring=None):
         if initialization not in ("thermal", "pps"):
             raise ValueError("Unknown initialization mode")
 
-        self.rhos = np.array([state.thermal_state(ss) for ss in self.spatial_systems])
+        self.rhos = state.thermal_ensemble(self.spatial_systems)
 
         self.time = 0.0
         self.epsilon = None
@@ -72,9 +77,14 @@ class Simulator:
 
     def prepare(self, bitstring=None, tol=0.03, max_pulses=60):
         if bitstring is None:
-            bitstring = "0"*self.spin_system.n # |0...0>
-        if len(bitstring) != self.spin_system.n or set(bitstring)-{"0", "1"}:
+            bitstring = "0"*self.spin_system.n
+        if not isinstance(bitstring, str) or len(bitstring) != self.spin_system.n or set(bitstring)-{"0", "1"}:
             raise ValueError("Invalid basis bitstring")
+        if not np.isfinite(tol) or tol <= 0:
+            raise ValueError("PPS tolerance must be finite and positive")
+        if not isinstance(max_pulses, (int, np.integer)) or isinstance(max_pulses, (bool, np.bool_)) or max_pulses < 0:
+            raise ValueError("max_pulses must be a nonnegative integer")
+        
         self.reset()
 
         prep_history = sequence.create_history({key: sequence.enabled(self.history, key) for key in sequence.HISTORY_TYPES})
@@ -101,10 +111,7 @@ class Simulator:
         self.epsilon = state.polarization(self.rho, int(bitstring, 2))
 
     def apply_pulse(self, target, amplitude, duration, phase=0, carrier_offset=0):
-        self.rhos = np.array([
-            pulses.apply_pulse(rho, ss, target, amplitude, duration, self.time, phase, carrier_offset)
-            for rho, ss in zip(self.rhos, self.spatial_systems)
-        ])
+        self.rhos = pulses.apply_ensemble(self.rhos, self.spatial_systems, pulses.apply_pulse, target, amplitude, duration, self.time, phase, carrier_offset )
         sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, amplitude=amplitude, phase=phase, carrier_offset=carrier_offset)
         self.time += duration
         sequence.record_state(self.history, "rf", self.time, self.rhos)
@@ -112,20 +119,14 @@ class Simulator:
     def rotation_pulse(self, target, angle, amplitude, phase=0, carrier_offset=0):
         if angle == 0:
             return
-        self.rhos = np.array([
-            pulses.rotation_pulse(rho, ss, target, angle, amplitude, self.time, phase, carrier_offset)
-            for rho, ss in zip(self.rhos, self.spatial_systems)
-        ])
+        self.rhos = pulses.apply_ensemble(self.rhos, self.spatial_systems, pulses.rotation_pulse, target, angle, amplitude, self.time, phase, carrier_offset)
         duration = abs(angle)/(2*np.pi*amplitude)
         sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "rf", self.time, duration, target=target, angle=angle, amplitude=amplitude, phase=phase + np.pi if angle < 0 else phase, carrier_offset=carrier_offset)
         self.time += duration
         sequence.record_state(self.history, "rf", self.time, self.rhos)
 
     def delay(self, duration):
-        self.rhos = np.array([
-            pulses.apply_delay(rho, ss, duration)
-            for rho, ss in zip(self.rhos, self.spatial_systems)
-        ])
+        self.rhos = pulses.apply_ensemble(self.rhos, self.spatial_systems, pulses.apply_delay, duration, rf=False)
         sequence.record_operation(self.history, self.spin_system, self.spatial_systems, self.positions, "delay", self.time, duration)
         self.time += duration
         sequence.record_state(self.history, "delay", self.time, self.rhos)
@@ -144,13 +145,7 @@ class Simulator:
         start = self.time
         pulse_start = (len(self.history["pulse"]) if sequence.enabled(self.history, "pulse") else None)
 
-        trace_for = sequence.gate_trace(self.history, self.spin_system, self.spatial_systems, self.positions)
-        results = [
-            gate(rho, ss, *args, self.gate_amplitude, self.time, trace=trace_for(k))
-            for k, (rho, ss) in enumerate(zip(self.rhos, self.spatial_systems))
-        ]
-        self.rhos = np.array([rho for rho, _ in results])
-        self.time = results[0][1]
+        self.rhos, self.time = sequence.apply_gate_ensemble(gate, self.rhos, self.spin_system, self.spatial_systems, self.positions, args, self.gate_amplitude, self.time, self.history)
 
         if sequence.enabled(self.history, "gate"):
             pulse_end = (len(self.history["pulse"]) if pulse_start is not None else None)
@@ -214,14 +209,14 @@ class Simulator:
         return np.diag(rho).real.copy()
 
     def tomography(self, spectral_width, time_domain_points):
-        args = (self.spin_system, self.gate_amplitude, self.time, spectral_width, time_domain_points)
+        if not np.isfinite(spectral_width) or spectral_width <= 0:
+            raise ValueError("Spectral width must be finite and positive")
+        if not isinstance(time_domain_points, (int, np.integer)) or isinstance(time_domain_points, (bool, np.bool_)) or time_domain_points <= 0:
+            raise ValueError("Time-domain points must be a positive integer")
 
-        if self.field_inhomogeneity == 0 and self.rf_inhomogeneity == 0:
-            measurements = tomography.acquire(self.rho, *args)
-            matrix, reference, basis = tomography.measurement_matrix(*args)
-        else:
-            measurements = tomography.acquire_ensemble(self.rhos, self.spatial_systems, self.gate_amplitude, self.time, spectral_width, time_domain_points)
-            matrix, reference, basis = tomography.measurement_matrix(*args, spatial_systems=self.spatial_systems)
+        args = (self.spin_system, self.gate_amplitude, self.time, spectral_width, time_domain_points)
+        measurements = tomography.acquire_ensemble(self.rhos, self.spatial_systems, self.gate_amplitude, self.time, spectral_width, time_domain_points)
+        matrix, reference, basis = tomography.measurement_matrix(*args, spatial_systems=self.spatial_systems)
         measurements = spectroscopy.add_receiver_noise(measurements, self.receiver_noise, self.rng)
         return tomography.reconstruct(measurements, matrix, reference, basis)
 
@@ -242,6 +237,15 @@ class Simulator:
     def readout(self, spectral_width, time_domain_points, zero_fill=2, phase=0, carrier_offset=0, ppm=False, channel=None, *, 
                 line_broadening=0.0):
         ss = self.spin_system
+
+        if not np.isfinite(spectral_width) or spectral_width <= 0:
+            raise ValueError("Spectral width must be finite and positive")
+        for name, value in (("time_domain_points", time_domain_points), ("zero_fill", zero_fill)):
+            if not isinstance(value, (int, np.integer)) or isinstance(value, (bool, np.bool_)) or value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if not np.isfinite(phase) or not np.isfinite(carrier_offset):
+            raise ValueError("Receiver phase and carrier offset must be finite")
+
         line_broadening = float(line_broadening)
         if not np.isfinite(line_broadening) or line_broadening < 0:
             raise ValueError("line_broadening must be finite and nonnegative (Hz)")
@@ -249,11 +253,7 @@ class Simulator:
         if channel is None:
             if len(ss.channels) > 1:
                 return {
-                    ch: self.readout(
-                        spectral_width, time_domain_points, zero_fill,
-                        phase, carrier_offset, ppm, ch,
-                        line_broadening=line_broadening
-                    )
+                    ch: self.readout(spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, ch, line_broadening=line_broadening)
                     for ch in ss.channels
                 }
             channel = ss.channels[0]
@@ -261,27 +261,11 @@ class Simulator:
             raise ValueError(f"Unknown channel: {channel}")
         
         dwell_time = 1/(2*spectral_width)
-        times, fid_signal = spectroscopy.fid_ensemble(
-            self.rhos, self.spatial_systems, dwell_time,
-            time_domain_points, channel, carrier_offset
-        )
-
-        fid_signal = spectroscopy.add_receiver_noise(
-            fid_signal, self.receiver_noise, self.rng
-        )
-        frequencies, spec, processed_fid = spectroscopy.spectrum(
-            fid_signal,
-            dwell_time,
-            time_domain_points * zero_fill,
-            phase,
-            line_broadening=line_broadening,
-            return_processed=True
-        )
-
+        times, fid_signal = spectroscopy.fid_ensemble(self.rhos, self.spatial_systems, dwell_time, time_domain_points, channel, carrier_offset)
+        fid_signal = spectroscopy.add_receiver_noise(fid_signal, self.receiver_noise, self.rng)
+        frequencies, spec, processed_fid = spectroscopy.spectrum(fid_signal, dwell_time, time_domain_points * zero_fill, phase, line_broadening=line_broadening, return_processed=True)
         if ppm:
-            frequencies = spectroscopy.frequency_to_ppm(
-                frequencies + carrier_offset, ss, channel
-            )
+            frequencies = spectroscopy.frequency_to_ppm(frequencies + carrier_offset, ss, channel)
 
         return spectroscopy.ReadoutResult(
             times=times,

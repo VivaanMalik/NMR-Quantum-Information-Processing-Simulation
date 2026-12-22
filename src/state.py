@@ -161,10 +161,7 @@ def prepare(rhos, spin_system, positions, amplitudes, time, gradient_strength, g
         populations = np.diag(rho).real
         a, b, i, offset, amplitude = max(edges, key=lambda e: abs(populations[e[0]]-populations[e[1]]))
         # Physical transition-selective 90-degree pulse
-        rhos = np.array([
-            pulses.rotation_pulse(r, local_ss, i, np.pi/2, amplitude, time, phase=0, carrier_offset=offset)
-            for r, local_ss in zip(rhos, spatial_systems)
-        ])
+        rhos = pulses.apply_ensemble( rhos, spatial_systems, pulses.rotation_pulse, i, np.pi/2, amplitude, time, phase=0, carrier_offset=offset)
 
         duration = 1/(4*amplitude)
         sequence.record_operation(history, ss, spatial_systems, positions, "rf", time, duration, target=i, angle=np.pi/2, amplitude=amplitude, phase=0, carrier_offset=offset, source="prepare")
@@ -189,13 +186,7 @@ def prepare(rhos, spin_system, positions, amplitudes, time, gradient_strength, g
 
     for i in range(ss.n):
         if (anchor ^ target) & (1 << (ss.n-1-i)):
-            trace_for = sequence.gate_trace(history, ss, spatial_systems, positions, source="prepare")
-            results = [
-                gates.X(r, local_ss, i, amplitudes, time, trace=trace_for(k))
-                for k, (r, local_ss) in enumerate(zip(rhos, spatial_systems))
-            ]
-            rhos = np.array([r for r, _ in results])
-            time = results[0][1]
+            rhos, time = sequence.apply_gate_ensemble( gates.X, rhos, ss, spatial_systems, positions, (i,), amplitudes, time, history, source="prepare")
 
     # Verify the final prepared state
     error = pps_error(rhos.mean(axis=0), target)
@@ -226,4 +217,16 @@ def validate_state(rho, tol=1e-10):
         raise ValueError("Density Matrix must have Trace of 1")
     if not np.all(np.linalg.eigvalsh(rho) >= -tol):
         raise ValueError("Density Matrix must be positive semidefinite")
-    
+
+def thermal_ensemble(spatial_systems):
+    if not len(spatial_systems):
+        raise ValueError("Empty spatial ensemble")
+
+    d = spatial_systems[0].dim
+
+    result = np.empty((len(spatial_systems), d, d), dtype=complex )
+
+    for indices in pulses.spatial_groups(spatial_systems, rf=False):
+        result[indices] = thermal_state(spatial_systems[indices[0]])
+
+    return result

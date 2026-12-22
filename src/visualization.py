@@ -835,6 +835,10 @@ def plot_readout(readout, *, view="both", channel=None, ppm=False, imaginary=Tru
 
     pairs = list(_readout_items(readout, channel))
 
+    original = {str(key): value for key, value in readout.items()} if isinstance(readout, Mapping) else {str(channel or "Readout"): readout}
+    if view != "spectrum" and post_broadening and any(not hasattr(original[ch], "processed_fid") for ch, _ in pairs):
+        raise ValueError("Processed FID unavailable; pass ReadoutResult or select pre_broadening=True, post_broadening=False")
+
     cols = (
         int(pre_broadening and view != "spectrum")
         + int(post_broadening and view != "spectrum")
@@ -854,7 +858,7 @@ def plot_readout(readout, *, view="both", channel=None, ppm=False, imaginary=Tru
                 entries.append((t * 1000, fid, "Raw FID", False))
 
             if post_broadening:
-                result = readout[ch] if isinstance(readout, Mapping) else readout
+                result = original[ch]
 
                 entries.append((
                     t * 1000,

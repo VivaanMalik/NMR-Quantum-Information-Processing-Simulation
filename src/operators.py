@@ -1,4 +1,5 @@
 import numpy as np
+from functools import lru_cache
 
 # pauli matrices
 X = np.array([[0, 1],
@@ -35,10 +36,29 @@ def kron_all(operators):
         out = np.kron(out, i)
     return out
 
+@lru_cache(maxsize=128)
+def _embed_cached(data, dtype, target, n):
+    op = np.frombuffer(data, dtype=np.dtype(dtype)).reshape(2, 2)
+
+    ops = [ID] * n
+    ops[target] = op
+
+    result = kron_all(ops)
+    result.setflags(write=False)
+
+    return result
+
+
 def embed(operator, target, n):
-    # ID^⊗target ⊗ A ⊗ ID^⊗(n-target-1).
-    ops = [ID]*n
-    ops[target]=operator
+    op = np.asarray(operator)
+
+    output_bytes = ((2**n)**2 * np.result_type(op.dtype, ID.dtype).itemsize)
+    if (op.shape == (2, 2) and op.dtype.kind in "biufc" and output_bytes <= 256 * 1024):
+        return _embed_cached(op.tobytes(), op.dtype.str, target, n).copy()
+
+    ops = [ID] * n
+    ops[target] = operator
+
     return kron_all(ops)
 
 def commutator(A, B):
