@@ -16,10 +16,13 @@ button,select{background:var(--surface);border-color:var(--line);color:var(--ink
 .card{overflow:hidden}.plotframe{background:var(--surface);border:1px solid var(--line);border-radius:4px;margin:6px 0;min-width:0}.plotframe svg{display:block;width:100%;height:auto}.spectral-svg{cursor:crosshair;touch-action:none}.matrixpane svg{max-height:300px}.cardhead .actions{flex-shrink:0}.state-table{max-height:390px}.circuit-scroll{overflow-x:auto;padding-bottom:4px}.circuit-scroll svg{display:block;max-width:none}.history-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.count{font:11px var(--mono);color:var(--sub)}.tab-unavailable{opacity:.66}.tab-unavailable::after{content:" ·";color:var(--warning)}.numerical-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px 14px}.numerical-grid>div{min-width:0}.numerical-grid b{display:block;font:12px var(--mono);overflow-wrap:anywhere;margin-top:4px}.diag-bars{max-height:375px;overflow:auto}.diag-row{display:grid;grid-template-columns:70px 1fr 115px;align-items:center;gap:8px;margin:6px 0;font-size:11px}.diag-line{height:10px;background:var(--surface);position:relative;border:1px solid var(--line);border-radius:1px}.diag-line span{position:absolute;top:0;bottom:0}.snapshot-controls{max-width:100%;flex-wrap:wrap}.snapshot-controls select{max-width:100%;min-width:0}.wrapline{overflow-wrap:anywhere}.spin-line{color:var(--sub);font-size:11px}.dot-on{color:var(--teal)}.tag{color:var(--teal)}.section-caption{font-size:11px;color:var(--sub);margin:5px 0 0}.sphere-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.sphere-cell{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px;text-align:center}.sphere-cell svg{width:100%;max-height:155px}.sphere-cell .mono{font-size:10px}.metric small{display:block}.zero-note{background:var(--surface);border:1px dashed var(--line);padding:10px;margin-top:8px;font-size:12px;color:var(--sub)}.button-group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.range-input{appearance:none;width:100%;accent-color:var(--a);margin:12px 0}.chip{white-space:nowrap}.title-with-status{display:flex;gap:10px;align-items:center}.compact td,.compact th{padding:7px 8px}.accent-good{--card-accent:var(--teal)}.accent-purple{--card-accent:var(--purple)}.accent-amber{--card-accent:var(--amber)}.accent-orange{--card-accent:var(--ch2)}.accent-blue{--card-accent:var(--ch1)}.spec-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.spec-controls input{max-width:85px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:4px;color:var(--ink);font:inherit}.panel-heading{font-weight:650;font-size:13px;margin:0 0 5px}.data-message{background:var(--surface);padding:15px;border-radius:4px;color:var(--sub)}.scroll-note{font-size:11px;color:var(--sub);margin:5px 0}.selection-outline{outline:1px solid var(--a)}.mono{overflow-wrap:anywhere}.header-spin{max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.circuit-gate{cursor:pointer}.phase-key{color:var(--sub)}.matrixpane .plotframe{border:0;background:transparent}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 @media(max-width:650px){.header-spin{max-width:100%}.diag-row{grid-template-columns:50px 1fr 100px}.matrixpair{grid-template-columns:1fr}.metric .value{font-size:18px}.cardhead{flex-wrap:wrap}.pulse-controls select{max-width:100%}.circuit-scroll{overflow-x:auto}}
 #pulse-graph line,#pulse-graph text{pointer-events:none}
+.readout-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;align-items:start}
+.readout-grid>div{min-width:0}
+
 </style></head><body>
-<header><div class="shell"><div class="top"><div class="brand">NMR QIP <span>/ Workbench</span></div><div class="run"><span class="dot"></span><span id="headMeta" class="header-spin"></span><button id="theme" class="themeBtn" onclick="toggleTheme()">☀ Light mode</button></div></div><nav class="nav" id="nav" aria-label="Workbench views"></nav></div></header>
+<header><div class="shell"><div class="top"><div class="brand">NMR QIP <span>/ Workbench</span></div><div class="run"><span class="dot"></span><span id="headMeta" class="header-spin"></span><span id="timelineControl" hidden><label class="small" for="timelineBranch">Timeline </label><select id="timelineBranch" aria-label="Physical experiment timeline"></select></span><button id="theme" class="themeBtn" onclick="toggleTheme()">☀ Light mode</button></div></div><nav class="nav" id="nav" aria-label="Workbench views"></nav></div></header>
 <main class="shell" id="main"></main>
-<footer class="shell"><div class="preview-note">Offline results viewer · physical evolution and acquisitions are performed only by the Python simulator.</div></footer>
+<footer class="shell"><div class="preview-note">Offline results viewer · channel experiments acquired by the Python simulator.</div></footer>
 <script id="payload" type="application/json">__NMR_PAYLOAD__</script>
 <script>
 'use strict';
@@ -31,7 +34,13 @@ catch (_) {
 }
 if (D) initialize(D);
 function initialize(D) {
-  const H = D.history, SS = D.system, n = SS.n, dim = SS.dim;
+  const SS = D.system, n = SS.n, dim = SS.dim, branches = D.branches || [];
+  let H = D.history, activeBranch = null;
+  const timelineEnd=()=>activeBranch?activeBranch.end:D.elapsed;
+  const timelineFinal=()=>activeBranch?activeBranch.final:D.final;
+  const timelineObservationStart=()=>activeBranch?(activeBranch.observed?activeBranch.start:null):D.observation_start;
+  const timelineObservationEnd=()=>activeBranch?(activeBranch.observed?activeBranch.end:null):D.observation_end;
+  const timelineName=()=>activeBranch?activeBranch.channel+' experiment':'Main circuit';
   const labels = Array.from({length:dim},(_,i)=>i.toString(2).padStart(n,'0'));
   const tabs = ['Overview','Quantum circuit','Pulse sequence','Spectroscopy','Quantum state','Hamiltonians','Tomography'];
   const accents = ['var(--ch1)','var(--purple)','var(--amber)','var(--ch2)','var(--teal)','var(--ch3)','var(--green)'];
@@ -49,7 +58,15 @@ function initialize(D) {
       scope=has('pulse')&&H.pulse.some(p=>p.section==='logic')?'logic':'all',
       graphMode='amplitude',graphScale=1,graphCenter=null,acqIndex=0,
       stateTablePage=0,pulseTablePage=0,gateTablePage=0;
-  const acqControls=D.readouts.map(a=>({component:'both',units:a.axis_is_ppm?'ppm':'hz',phase:0,zoom:{fid:null,spectrum:null}}));
+
+  const initialFIDMode=a=>{
+    const raw=D.pre_broadening===true,post=D.post_broadening!==false;
+    if(raw&&post&&a.processed_fid)return 'both';
+    if(post&&a.processed_fid)return 'processed';
+    if(raw||post)return 'raw';
+    return 'none';
+  };
+  const acqControls=D.readouts.map(a=>({component:'both',units:a.axis_is_ppm?'ppm':'hz',phase:0,fidMode:initialFIDMode(a),zoom:{raw:null,processed:null,spectrum:null}}));
   const S=(x)=>String(x??'');
   const esc=x=>S(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=(x,d=4)=>typeof x!=='number'||!Number.isFinite(x)?'—':
@@ -59,7 +76,7 @@ function initialize(D) {
   const badge=(text,style='')=>'<span class="chip" '+style+'>'+esc(text)+'</span>';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const bval=(v)=>v===null||v===undefined?'—':esc(v);
-  const secName=p=>({preparation:'PPS preparation',logic:'Gate implementation',observation:D.observation_end==null?'After observation marker':'Observation block',manual:'Other physical operations'}[p.section]||'Physical operation');
+  const secName=p=>({preparation:'PPS preparation',logic:'Gate implementation',observation:timelineObservationEnd()==null?'After observation marker':'Observation block',manual:'Other physical operations'}[p.section]||'Physical operation');
   const gateName=i=>i==null||!has('gate')?'—':H.gate[i]?.name||'—';
   const disabled=(ok,why)=>ok?'':' disabled title="'+esc(why)+'"';
   const select=(id,opts,value,off=false)=>'<select id="'+id+'"'+disabled(!off,'Unavailable')+'>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(value)?' selected':'')+(o[2]?' disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
@@ -81,7 +98,7 @@ function initialize(D) {
     return empty(feature+' unavailable','Enable '+key+' history before running the simulation to view '+feature+'.','history={nmr.HISTORY.'+key.toUpperCase()+': True}');
   }
   const noTomo=()=>empty('Tomographic density matrix unavailable','Supply the reconstructed physical density matrix returned by tomography(). It is not automatically acquired by the viewer.','tomography_result=sim.tomography(...)');
-  const noReadout=()=>empty('No acquired spectroscopy arrays','Pass the result returned by sim.readout() to dashboard().','readout=sim.readout(...)');
+  const noReadout=()=>empty('No acquired spectroscopy arrays','Supply readout arrays or request per-channel acquisition when exporting the dashboard.','dashboard(sim, spectral_width=150, time_domain_points=512)');
   const ppsHint=()=>pps?'':'<div class="hint">Effective PPS state unavailable. Initialize or prepare a pseudo-pure state to establish ε.</div>';
   function disabledStateLink(index,label='State after →'){
     return button(label,'snapshot:'+index,index!=null&&has('state'),available('state')?'No matching state at this boundary':'Enable state history');
@@ -211,10 +228,10 @@ function initialize(D) {
       const diff=subtract(r,m);
       comp+='<div class="mini-footer"><span class="kpi-inline">Frobenius residual <b>'+fmt(norm(diff),9)+'</b></span><span class="small">Compared to explicitly supplied reference</span>'+link('Tomography details →','tab:Tomography')+'</div>';
     }else if(r)comp+='<div class="hint">Supply the physical reference density matrix as <code>rho=...</code> to calculate tomography reconstruction errors.</div>';
-    const hist=historyBadges()+'<div class="divider"></div><div class="facts">'+fact('Readout',D.readouts.length?D.readouts.length+' channel(s)':'Not supplied')+fact('Tomography',D.tomography?'Supplied':'Not supplied')+fact('PPS reference',pps?fmt(D.epsilon,8):'Not set')+fact('Simulation time',ms(D.elapsed))+'</div>';
-    return head('Simulation overview','Recorded physical experiment and supplied acquisitions.',
+    const hist=historyBadges()+'<div class="divider"></div><div class="facts">'+fact('Readout',D.readouts.length?D.readouts.length+' channel(s)':'Not supplied')+fact('Tomography',D.tomography?'Supplied':'Not supplied')+fact('PPS reference',pps?fmt(D.epsilon,8):'Not set')+fact('Main circuit time',ms(D.elapsed))+fact('History timeline',timelineName())+'</div>';
+    return head('Simulation overview','Pre-observation circuit, tomography and channel acquisitions.',
         button('Inspect pulse graph →','tab:Pulse sequence',has('pulse'),'Enable pulse history and run physical operations'))+
-      '<div class="metrics">'+metric('Spin system',SS.n+' spin'+(SS.n===1?'':'s'),SS.channels.join(' / ')+' · '+dim+' × '+dim)+metric('Evolution',SS.mode,'Current simulation mode')+metric('PPS polarization',pps?fmt(D.epsilon,8):'Not set',pps?'Effective state available':'Physical state only')+metric('Experiment time',ms(D.elapsed),'Simulation clock')+'</div>'+
+      '<div class="metrics">'+metric('Spin system',SS.n+' spin'+(SS.n===1?'':'s'),SS.channels.join(' / ')+' · '+dim+' × '+dim)+metric('Evolution',SS.mode,'Current simulation mode')+metric('PPS polarization',pps?fmt(D.epsilon,8):'Not set',pps?'Effective state available':'Physical state only')+metric('Circuit time',ms(D.elapsed),'Main simulator clock')+'</div>'+
       card('Density matrices',comp,D.tomography?badge('Tomography acquired'):'','accent-teal')+
       '<div class="grid equal full"><div class="stack">'+card('Executed circuit',circuit('overview-circuit'),has('gate')?link('Inspect gates →','tab:Quantum circuit'):'','accent-purple')+card('History and acquisition availability',hist,'','accent-amber')+'</div><div class="stack">'+card('Spin system',systemDetails(),'','accent-blue')+'</div></div>'+
       '<div class="grid equal full">'+(D.readouts.length?D.readouts.map((a,i)=>card('Spectrum · '+a.channel,spectrumMini(a,i),link('Spectroscopy →','acq:'+i),'accent-orange')).join(''):card('Spectroscopy',noReadout()))+'</div>';
@@ -239,7 +256,7 @@ function initialize(D) {
       (linked&&p.length?card('Physical gate events',table(['Event','Target','Channel','Duration'],p.map((v,i)=>row([v.operation,v.target!=null?'q'+v.target:'—',v.channel,ms(v.duration)],pick('pulse:'+(g.pulse_start+i)))))):'')+'</div></div>';
   }
   function pulseScopes(){
-    const vals=[['all','Entire experiment']];
+    const vals=[['all',activeBranch?activeBranch.channel+' experiment':'Entire experiment']];
     for(const key of ['preparation','logic','observation','manual']){
       if(H.pulse.some(p=>p.section===key))vals.push([key,secName({section:key})]);
     }
@@ -311,7 +328,7 @@ function initialize(D) {
     const hLink=button('Hamiltonian →','ham:'+p.hamiltonian_index,has('hamiltonian')&&p.hamiltonian_index!=null,'Enable Hamiltonian history or no matching record');
     const sLink=disabledStateLink(p.state_after);
     let notes=(!available('gate')?hint('gate','gate association and gate-specific ranges'):'')+
-      (D.observation_start==null?'<div class="hint">Observation boundaries were not supplied. Untagged RF/gradient events are shown as other physical operations. Pass <code>observation_start</code> to label the range.</div>':'');
+      (activeBranch?'<div class="band">'+esc(activeBranch.channel)+' is an independent experiment starting from the main circuit at '+ms(activeBranch.start)+'. '+(activeBranch.observed?'Observation ends at '+ms(activeBranch.end)+'.':'Direct readout; no observation pulse was applied.')+'</div>':branches.length?'<div class="band">Choose a channel timeline above to view its separate observation gradient and RF pulse. The main circuit is unchanged.</div>':timelineObservationStart()==null?'<div class="hint">Observation boundaries were not supplied. Untagged RF/gradient events are shown as other physical operations. Pass <code>observation_start</code> to label the range.</div>':'');
     return head('Pulse sequence','Select a pulse, delay or gradient on the physical timeline.')+
       card('Physical pulse graph',controls+notes+'<div class="graph-host">'+timeline()+'</div><div class="mini-footer"><span class="small">'+graphNote+'</span><span class="chip">'+fmt(graphScale,1)+'× · '+ms(range.span)+'</span></div>',link('Graph SVG','svg:pulse-graph'),'accent-amber')+
       '<div class="grid full"><div class="stack">'+card('Physical event history',table(['#','Type','Target','Channel','Start / ms','End / ms','Duration','ν₁ / Hz','Phase / °','Carrier / MHz','Δ channel / Hz'],rows)+pages(list.length,'pulse',pulseTablePage),link('CSV','pulsecsv'))+'</div><div class="stack">'+
@@ -319,13 +336,13 @@ function initialize(D) {
   }
   function currentSnapshot(){
     if(snapshot==='reference'&&D.reference)return D.reference;
-    if(snapshot==='final')return D.final;
+    if(snapshot==='final')return timelineFinal();
     const i=Number(snapshot);
-    return has('state')&&Number.isInteger(i)&&H.state[i]?H.state[i].snapshot:(D.reference||D.final);
+    return has('state')&&Number.isInteger(i)&&H.state[i]?H.state[i].snapshot:(D.reference||timelineFinal());
   }
   function snapshotLabel(){
     if(snapshot==='reference')return 'Supplied reference';
-    if(snapshot==='final')return 'Current final state';
+    if(snapshot==='final')return activeBranch?activeBranch.channel+' acquisition state':'Current final state';
     return has('state')&&H.state[+snapshot]?'Record '+snapshot+' · '+H.state[+snapshot].operation:'Current state';
   }
   function sphere(v,i,valid){
@@ -339,7 +356,7 @@ function initialize(D) {
   }
   function statePage(){
     const s=currentSnapshot(),m=representation(s),historyRecord=has('state')&&!['reference','final'].includes(snapshot)?H.state[+snapshot]:null;
-    const opts=[...(D.reference?[['reference','Supplied reference']]:[]),['final','Current final state'],...(has('state')?H.state.map((v,i)=>[i,i+' · '+v.operation+' · '+ms(v.time)]):[])];
+    const opts=[...(D.reference?[['reference','Supplied reference']]:[]),['final',activeBranch?activeBranch.channel+' acquisition state':'Current final state'],...(has('state')?H.state.map((v,i)=>[i,i+' · '+v.operation+' · '+ms(v.time)]):[])];
     const histNotice=!available('state')?hint('state','intermediate density matrices'):!has('state')?'<div class="hint">State history is enabled but contains no snapshots.</div>':'';
     const preparation=historyRecord&&(historyRecord.source==='prepare'||historyRecord.operation==='thermal');
     let total=dim*dim,start=stateTablePage*100,end=Math.min(total,start+100),rows=[];
@@ -349,7 +366,7 @@ function initialize(D) {
       '<div class="sphere-grid">'+s.bloch[mode].map((v,i)=>sphere(v,i,valid)).join('')+'</div>';
     return head('Quantum state','Inspect recorded ensemble density matrices in physical, deviation or effective PPS representations.')+
       '<div class="grid"><div class="stack">'+card('Density matrix','<div class="controlgroup snapshot-controls"><label for="snapshot">Snapshot</label>'+select('snapshot',opts,snapshot)+'</div>'+histNotice+modeControls()+ppsHint()+(mode==='effective'&&preparation?'<div class="hint">This snapshot precedes completion of PPS preparation. The displayed rescaling uses the final PPS polarization, not a physical logical-state preparation at this time.</div>':'')+matrix(m,'state-matrix')+'<div class="divider"></div>'+diag(s,m),'','accent-teal')+
-      card('Single-spin Bloch vectors',bloch,'','accent-teal')+'</div><div class="stack">'+card('State diagnostics','<div class="facts">'+fact('Snapshot',snapshotLabel())+fact('Time',historyRecord?ms(historyRecord.time):snapshot==='reference'?ms(D.reference_time):ms(D.elapsed))+fact('Representation',mode)+fact('ε',pps?fmt(D.epsilon,8):'Unavailable')+'</div><div class="divider"></div>'+diagnostics(s,m))+
+      card('Single-spin Bloch vectors',bloch,'','accent-teal')+'</div><div class="stack">'+card('State diagnostics','<div class="facts">'+fact('Snapshot',snapshotLabel())+fact('Time',historyRecord?ms(historyRecord.time):snapshot==='reference'?ms(D.reference_time):ms(timelineEnd()))+fact('Representation',mode)+fact('ε',pps?fmt(D.epsilon,8):'Unavailable')+'</div><div class="divider"></div>'+diagnostics(s,m))+
       card('Numerical matrix entries',table(['Row','Column','Re','Im'],rows)+pages(total,'state',stateTablePage),link('CSV','matrixcsv:state-matrix'))+'</div></div>';
   }
   function hamPage(){
@@ -401,7 +418,7 @@ function initialize(D) {
     return out;
   }
   function plot(a,kind,control,id,compact=false){
-    let x=kind==='fid'?a.t.map(v=>v*1e3):a[control.units],m=kind==='fid'?a.fid:a.spectrum,
+    let x=kind!=='spectrum'?a.t.map(v=>v*1e3):a[control.units],m=kind==='raw'?a.fid:kind==='processed'?a.processed_fid:a.spectrum,
         ys=phaseSeries(m,kind==='spectrum'?control.phase:0,control.component),
         full=arrayRange(x),range=control.zoom?.[kind]||full,[lo,hi]=range;
     if(!(hi>lo)){[lo,hi]=full}
@@ -412,7 +429,7 @@ function initialize(D) {
     for(const y of ys)for(let i=0;i<x.length;i++)if(x[i]>=lo&&x[i]<=hi)scale=Math.max(scale,Math.abs(y[i]));
     if(scale===1e-30)scale=1;
     const magnitude=control.component==='magnitude',vmin=magnitude?0:-scale,vmaxY=scale,
-      Y=v=>B-(v-vmin)/(vmaxY-vmin)*(B-T),unit=kind==='fid'?'Time (ms)':control.units==='ppm'?'Chemical shift (ppm)':'Frequency offset (Hz)';
+      Y=v=>B-(v-vmin)/(vmaxY-vmin)*(B-T),unit=kind!=='spectrum'?'Time (ms)':control.units==='ppm'?'Chemical shift (ppm)':'Frequency offset (Hz)';
     let svg='<svg id="'+id+'" class="spectral-svg" viewBox="0 0 '+W+' '+HH+'" role="img" aria-label="'+esc(a.channel+' '+kind)+'" data-plot="'+kind+'"><defs><clipPath id="'+id+'-clip"><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'"/></clipPath></defs><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'" fill="var(--paper)" stroke="var(--line)"/>';
     for(let k=0;k<=4;k++){let v=vmin+(vmaxY-vmin)*k/4;svg+=line([L,Y(v)],[R,Y(v)],v===0?'var(--delay)':'var(--grid)',.75)+txt([L-5,Y(v)+3],fmt(v,3),'end',10);
       let f=lo+(hi-lo)*k/4;svg+=txt([X(f),B+15],fmt(f,4),'middle',10)}
@@ -429,7 +446,7 @@ function initialize(D) {
   }
   let plotRegistry={};
   function spectrumMini(a,i){
-    const controls={component:'both',units:'hz',phase:0,zoom:{}};
+    const controls={component:'both',units:a.axis_is_ppm?'ppm':'hz',phase:0,zoom:{}};
     return '<div class="plotframe">'+plot(a,'spectrum',controls,'overview-spectrum-'+i,true)+'</div><div class="legend"><span><i class="swatch" style="background:'+channelColor(a.channel)+'"></i>Real</span><span><i class="swatch" style="background:var(--delay)"></i>Imaginary</span></div>';
   }
   function acquisitionPlot(a,kind,c,id){
@@ -440,12 +457,21 @@ function initialize(D) {
     let a=D.readouts[acqIndex],c=acqControls[acqIndex];
     const peaks=a.peaks.length?table(['Frequency / Hz','Shift / ppm','Magnitude','Re','Im','Phase / °'],a.peaks.map(p=>row([fmt(p.hz,6),fmt(p.ppm,7),fmt(p.magnitude,7),fmt(p.re,7),fmt(p.im,7),fmt(p.phase_deg,3)]))):'<div class="zero-note">No interior FFT peak was identified by the prominence filter. Inspect the complete spectrum; flat or unresolved signals need not have a detectable maximum.</div>';
     const nominal=table(['Spin','Transition','Nominal Hz','Initial Re','Initial Im','Status'],a.transitions.map(p=>row(['q'+p.spin,p.a+' ↔ '+p.b,fmt(p.hz,7),fmt(p.re,9),fmt(p.im,9),[p.outside?'Outside bandwidth':'',p.overlap?'Potential overlap':''].filter(Boolean).join('; ')||'Nominal'])));
-    let phaseLabel=c.component==='magnitude'?'Magnitude is independent of phase correction.':'Phase is applied only to the supplied spectrum.';
-    return head('Spectroscopy','Channel-wise FIDs and spectra supplied explicitly to the viewer.')+
-      '<div class="controls"><div class="row">'+D.readouts.map((q,i)=>button(q.channel,'acq:'+i,true,'',i===acqIndex?'selected':'')).join('')+'</div><div class="spec-controls"><label class="small">Component</label>'+select('component',[['both','Real + imaginary'],['real','Real'],['imaginary','Imaginary'],['magnitude','Magnitude']],c.component)+'<label class="small">Frequency axis</label>'+select('frequency',[['hz','Hz'],['ppm','ppm']],c.units)+'<label class="small" for="phase">Extra phase / °</label><input id="phase" type="number" step="5" value="'+c.phase+'">'+button('FID CSV','fidcsv')+button('Spectrum CSV','speccsv')+'</div></div>'+
-      card(a.channel+' acquisition','<div class="grid equal"><div><h3>Free induction decay</h3>'+acquisitionPlot(a,'fid',c,'fid-plot')+'</div><div><h3>Frequency spectrum</h3>'+acquisitionPlot(a,'spectrum',c,'spec-plot')+'</div></div><div class="legend"><span><i class="swatch" style="background:'+channelColor(a.channel)+'"></i>'+esc(c.component==='both'?'Real':c.component)+'</span>'+(c.component==='both'?'<span><i class="swatch" style="background:var(--delay)"></i>Imaginary</span>':'')+'</div><p class="small-note">'+phaseLabel+' CSV exports preserve the original supplied arrays.</p>','','accent-orange')+
+    let phaseLabel=c.component==='magnitude'?'Magnitude is independent of phase correction.':'Extra phase is applied only to the stored spectrum.';
+    const branch=branches.find(b=>b.channel===a.channel),branchIndex=branches.indexOf(branch);
+    const fidPlots=[];
+    if(c.fidMode==='raw'||c.fidMode==='both')fidPlots.push('<div><h3>Raw FID</h3>'+acquisitionPlot(a,'raw',c,'raw-plot')+'</div>');
+    if(a.processed_fid&&(c.fidMode==='processed'||c.fidMode==='both'))fidPlots.push('<div><h3>Processed FID · LB '+fmt(a.line_broadening,5)+' Hz</h3>'+acquisitionPlot(a,'processed',c,'processed-plot')+'</div>');
+    fidPlots.push('<div><h3>Frequency spectrum</h3>'+acquisitionPlot(a,'spectrum',c,'spec-plot')+'</div>');
+    const plotLayout='<div class="readout-grid">'+fidPlots.join('')+'</div>';
+    const branchInfo=branch?'<div class="facts">'+fact('Source','Independent simulator copy')+fact('Observation start',ms(branch.start))+fact('Acquisition state at',ms(branch.end))+fact('Observation',branch.observed?fmt(branch.observation_amplitude,6)+' Hz RF':'Direct readout')+'</div><div class="row">'+button('Observation timeline →','branchpulse:'+branchIndex,!!branch.history.pulse&&branch.observed&&branch.history.pulse.records.some(p=>p.section==='observation'),'Enable pulse history and observation to view the sequence')+button('Acquisition state →','branchstate:'+branchIndex)+'</div>':'<p class="small-note">Readout supplied by caller; no separate channel sequence was generated by the dashboard.</p>';
+    const acqMatrix=a.acquisition_state?card('Density matrix at acquisition',modeControls()+ppsHint()+matrix(representation(a.acquisition_state),'acquisition-matrix'),'','accent-teal'):card('Density matrix at acquisition',empty('Acquisition state not supplied','Pass acquisition_rho for externally acquired data.'));
+
+    return head('Spectroscopy',branches.length?'Independent channel acquisitions and their stored FIDs and spectra.':'Supplied channel FIDs and spectra.')+
+      '<div class="controls"><div class="row">'+D.readouts.map((q,i)=>button(q.channel,'acq:'+i,true,'',i===acqIndex?'selected':'')).join('')+'</div><div class="spec-controls"><label class="small">Component</label>'+select('component',[['both','Real + imaginary'],['real','Real'],['imaginary','Imaginary'],['magnitude','Magnitude']],c.component)+'<label class="small">FID view</label>'+select('fidMode',[['raw','Raw'],['processed','Processed',!a.processed_fid],['both','Raw + processed',!a.processed_fid],['none','Spectrum only']],c.fidMode)+'<label class="small">Frequency axis</label>'+select('frequency',[['hz','Hz'],['ppm','ppm']],c.units)+'<label class="small" for="phase">Extra phase / °</label><input id="phase" type="number" step="5" value="'+c.phase+'">'+button('Raw FID CSV','fidcsv')+button('Processed FID CSV','processedcsv',!!a.processed_fid,'Processed FID unavailable')+button('Spectrum CSV','speccsv')+'</div></div>'+
+      card(a.channel+' acquisition',(!a.processed_fid?'<div class="hint">Processed FID unavailable. Supply the full ReadoutResult (not a four-item tuple) to display it. The raw FID and spectrum remain available.</div>':'')+plotLayout+'<div class="legend"><span><i class="swatch" style="background:'+channelColor(a.channel)+'"></i>'+esc(c.component==='both'?'Real':c.component)+'</span>'+(c.component==='both'?'<span><i class="swatch" style="background:var(--delay)"></i>Imaginary</span>':'')+'</div><p class="small-note">'+phaseLabel+' CSV exports preserve the original stored arrays.</p>','','accent-orange')+
       '<div class="grid full"><div class="stack">'+card('FFT peak candidates',peaks+'<p class="small-note">Peaks extracted from the supplied magnitude spectrum; not calibrated populations or unique transition assignments. Listed phase and complex amplitudes are from the original supplied FFT.</p>')+
-      card('Nominal transition interpretation',nominal+'<div class="band">Nominal lines are based on the spin-system Hamiltonian. '+(a.coherences_supplied?'Initial coherences come from the supplied acquisition density matrix.':'Initial coherences unavailable; supply acquisition_rho to display them.')+' Spatial inhomogeneity, overlap and noise may shift or broaden measured peaks.</div>')+'</div><div class="stack">'+card('Acquisition parameters','<div class="facts">'+fact('Time-domain points',a.t.length)+fact('FFT points',a.hz.length)+fact('Dwell',a.dwell==null?'Unknown':fmt(a.dwell*1e6,5)+' μs')+fact('Full bandwidth',a.nyquist==null?'Unknown':fmt(2*a.nyquist,5)+' Hz')+fact('Nominal resolution',a.resolution==null?'Unknown':fmt(a.resolution,5)+' Hz')+fact('Receiver offset',fmt(a.carrier_offset,5)+' Hz')+fact('Passed phase',fmt(a.phase*180/Math.PI,3)+'°')+fact('Extra phase',fmt(c.phase,3)+'°')+'</div>'+(a.alias_warning?'<div class="hint">Some nominal transitions fall outside the acquisition bandwidth; aliasing is possible.</div>':''))+'</div></div>';
+      card('Nominal transition interpretation',nominal+'<div class="band">Nominal lines are based on the spin-system Hamiltonian. '+(a.coherences_supplied?'Initial coherences come from the supplied acquisition density matrix.':'Initial coherences unavailable; supply acquisition_rho to display them.')+' Spatial inhomogeneity, overlap and noise may shift or broaden measured peaks.</div>')+'</div><div class="stack">'+card('Acquisition parameters','<div class="facts">'+fact('Time-domain points',a.t.length)+fact('FFT points',a.hz.length)+fact('Zero-fill factor',fmt(a.hz.length/a.t.length,5))+fact('Acquisition duration',a.dwell==null?'Unknown':ms(a.dwell*a.t.length))+fact('Line broadening',a.line_broadening==null?'Not supplied':fmt(a.line_broadening,5)+' Hz')+fact('Dwell',a.dwell==null?'Unknown':fmt(a.dwell*1e6,5)+' μs')+fact('Full bandwidth',a.nyquist==null?'Unknown':fmt(2*a.nyquist,5)+' Hz')+fact('Nominal resolution',a.resolution==null?'Unknown':fmt(a.resolution,5)+' Hz')+fact('Receiver offset',fmt(a.carrier_offset,5)+' Hz')+fact('Passed phase',fmt(a.phase*180/Math.PI,3)+'°')+fact('Extra phase',fmt(c.phase,3)+'°')+'</div>'+(a.alias_warning?'<div class="hint">Some nominal transitions fall outside the acquisition bandwidth; aliasing is possible.</div>':''))+card('Channel experiment',branchInfo,'','accent-amber')+'</div></div>'+acqMatrix;
   }
   function setTheme(value){
     theme=value;document.documentElement.dataset.theme=theme;
@@ -477,6 +503,20 @@ function initialize(D) {
     });
     svg.addEventListener('pointercancel',()=>down=null);
   }
+  function selectTimeline(value, observationOnly=false){
+    const idx=Number(value);
+    activeBranch=idx>=0?branches[idx]||null:null;
+    H=activeBranch?Object.fromEntries(Object.keys(D.history).map(k=>{
+      const h=activeBranch.history[k];
+      return [k,h==null?null:[...(D.history[k]||[]).slice(0,h.prefix),...h.records]];
+    })):D.history;
+    el('timelineBranch').value=activeBranch?String(branches.indexOf(activeBranch)):'-1';
+    gateIndex=0;gateTablePage=0;pulseIndex=0;pulseTablePage=0;hamIndex=0;stateTablePage=0;
+    snapshot='final';hamSource=has('hamiltonian')?'event':'static';hamTerm=hamSource==='event'?'H_total':'H_internal';
+    scope=observationOnly&&has('pulse')&&H.pulse.some(p=>p.section==='observation')?'observation':has('pulse')&&H.pulse.some(p=>p.section==='logic')?'logic':'all';
+    graphScale=1;graphCenter=null;
+    if(has('pulse'))pulseIndex=pulseList()[0]?.[1]??0;
+  }
   function handle(action){
     const [key,...rest]=action.split(':'),v=rest[0],i=Number(v);
     switch(key){
@@ -491,6 +531,8 @@ function initialize(D) {
         scope='logic';graphScale=1;graphCenter=null;selectPulse(g.pulse_start);return;
       }
       case 'acq':acqIndex=i;show('Spectroscopy');return;
+      case 'branchpulse':selectTimeline(i,true);show('Pulse sequence');return;
+      case 'branchstate':selectTimeline(i);snapshot='final';show('Quantum state');return;
       case 'zoom':{
         const b=bounds(),p=H.pulse[pulseIndex];graphScale=clamp(graphScale*i,1,1e6);
         if(graphCenter==null)graphCenter=(p.start+p.end)/2;break;
@@ -510,7 +552,7 @@ function initialize(D) {
         if(v==='state')stateTablePage=clamp(stateTablePage+d,0,Math.max(0,Math.ceil(dim*dim/100)-1));break;
       }
       case 'speczoom':{
-        const c=acqControls[acqIndex],a=D.readouts[acqIndex],kind=v,x=kind==='fid'?a.t.map(t=>t*1e3):a[c.units],full=arrayRange(x),r=c.zoom[kind]||full,m=(r[0]+r[1])/2,width=Math.min(full[1]-full[0],(r[1]-r[0])/Number(rest[1]));
+        const c=acqControls[acqIndex],a=D.readouts[acqIndex],kind=v,x=kind!=='spectrum'?a.t.map(t=>t*1e3):a[c.units],full=arrayRange(x),r=c.zoom[kind]||full,m=(r[0]+r[1])/2,width=Math.min(full[1]-full[0],(r[1]-r[0])/Number(rest[1]));
         let lo=clamp(m-width/2,full[0],full[1]-width);c.zoom[kind]=[lo,lo+width];break;
       }
       case 'specreset':acqControls[acqIndex].zoom[v]=null;break;
@@ -524,10 +566,13 @@ function initialize(D) {
       case 'pulsecsv':{
         const keys=['operation','section','gate_index','start','end','duration','target','channel','angle','angle_deg','amplitude','phase','phase_deg','carrier_frequency','carrier_offset','channel_reference_frequency','carrier_reference_offset','target_resonance_frequency','strength'];
         const units={start:'start_s',end:'end_s',duration:'duration_s',angle:'angle_rad',amplitude:'amplitude_hz',phase:'phase_rad',carrier_frequency:'signed_carrier_hz',carrier_offset:'carrier_minus_target_hz',channel_reference_frequency:'channel_reference_hz',carrier_reference_offset:'carrier_minus_reference_hz',target_resonance_frequency:'target_resonance_hz',strength:'gradient_strength_T_per_m'};
-        csv([['event_index',...keys.map(k=>units[k]||k)],...pulseList().map(([p,j])=>[j,...keys.map(k=>p[k])])],'pulse-history');return;
+        csv([['event_index',...keys.map(k=>units[k]||k)],...pulseList().map(([p,j])=>[j,...keys.map(k=>p[k])])],activeBranch?activeBranch.channel+'-pulse-history':'pulse-history');return;
       }
       case 'fidcsv':{
-        let a=D.readouts[acqIndex];csv([['time_s','real','imaginary'],...a.t.map((t,j)=>[t,a.fid.re[j],a.fid.im[j]])],a.channel+'-FID');return;
+        let a=D.readouts[acqIndex];csv([['time_s','real','imaginary'],...a.t.map((t,j)=>[t,a.fid.re[j],a.fid.im[j]])],a.channel+'-raw-FID');return;
+      }
+      case 'processedcsv':{
+        let a=D.readouts[acqIndex];if(!a.processed_fid)return;csv([['time_s','real','imaginary'],...a.t.map((t,j)=>[t,a.processed_fid.re[j],a.processed_fid.im[j]])],a.channel+'-processed-FID');return;
       }
       case 'speccsv':{
         let a=D.readouts[acqIndex];csv([['offset_hz','ppm','real','imaginary'],...a.hz.map((f,j)=>[f,a.ppm[j],a.spectrum.re[j],a.spectrum.im[j]])],a.channel+'-spectrum');return;
@@ -549,9 +594,10 @@ function initialize(D) {
     bind('graphMode',v=>graphMode=v);bind('hamSource',v=>{hamSource=v;hamTerm=v==='event'?'H_total':'H_internal'});bind('hamEvent',v=>{hamIndex=+v;hamSource='event';hamTerm='H_total'});
     bind('hamTerm',v=>hamTerm=v);bind('z',v=>hamPosition=+v);
     bind('component',v=>acqControls[acqIndex].component=v);
+    bind('fidMode',v=>acqControls[acqIndex].fidMode=v);
     bind('frequency',v=>{acqControls[acqIndex].units=v;acqControls[acqIndex].zoom.spectrum=null});
     bind('phase',v=>acqControls[acqIndex].phase=Number.isFinite(Number(v))?Number(v):0);
-    if(t==='Spectroscopy'&&D.readouts.length){bindPlot('fid-plot');bindPlot('spec-plot')}
+    if(t==='Spectroscopy'&&D.readouts.length){bindPlot('raw-plot');bindPlot('processed-plot');bindPlot('spec-plot')}
   }
   document.addEventListener('click',e=>{
     const target=e.target.closest('[data-action]');if(!target||target.disabled)return;
@@ -562,6 +608,11 @@ function initialize(D) {
   });
   el('headMeta').textContent=SS.channels.join(' / ')+' · '+fmt(SS.B0)+' T · '+SS.mode;
   el('nav').innerHTML=tabs.map((t,i)=>'<button data-tab="'+esc(t)+'" data-action="tab:'+esc(t)+'" style="--tab-accent:'+accents[i]+'">'+esc(t)+'</button>').join('');
+  if(branches.length){
+    el('timelineControl').hidden=false;
+    el('timelineBranch').innerHTML='<option value="-1">Main circuit</option>'+branches.map((b,i)=>'<option value="'+i+'">'+esc(b.channel+' experiment')+'</option>').join('');
+    el('timelineBranch').addEventListener('change',e=>{selectTimeline(e.target.value,true);show(page)});
+  }
   setTheme(theme);show('Overview');
   // Expose read-only navigation for accessibility and local testing, not simulator internals.
   window.nmrWorkbench={show, action:handle};

@@ -1,7 +1,8 @@
 """Offline NMR-QIP visualization.
 
-Only reads the current Simulator and explicitly supplied acquisition results.
-No physical evolution, preparation, tomography or readout is run by the viewer.
+Reads the current Simulator and supplied results. The Python dashboard exporter
+can optionally acquire each channel on an independent simulator copy. The offline
+HTML viewer itself never runs physical evolution, preparation or tomography.
 Place this file and workbench.html next to simulator.py in the src package.
 """
 from __future__ import annotations
@@ -10,11 +11,12 @@ import json
 from pathlib import Path
 import webbrowser
 from collections.abc import Mapping
+from copy import deepcopy
 
 import numpy as np
 from scipy.signal import find_peaks
 
-from . import hamiltonian, spectroscopy, operators, state
+from . import hamiltonian, spectroscopy, operators, state, gates
 
 _HISTORY_KEYS = ("gate", "pulse", "state", "hamiltonian")
 
@@ -319,6 +321,16 @@ def _acquisition(result, ss, channel, ppm, carrier_offset, phase,
         raise ValueError("Invalid acquisition array shapes")
     if not all(np.isfinite(a).all() for a in (t, fid, f, spec)):
         raise ValueError("Acquisition arrays must be finite")
+    processed = getattr(result, "processed_fid", None)
+    lb = getattr(result, "line_broadening", None)
+    if processed is not None:
+        processed = np.asarray(processed, dtype=complex)
+        if processed.shape != fid.shape or not np.isfinite(processed).all():
+            raise ValueError("Invalid processed FID")
+    if lb is not None:
+        lb = _finite(lb, "line_broadening")
+        if lb < 0:
+            raise ValueError("line_broadening must be nonnegative")
     fc, phase = _finite(carrier_offset, "carrier_offset"), _finite(phase, "phase")
     i = int(ss.channel_spins(channel)[0])
     f0, ref = float(ss.larmor_frequency[i]), float(ss.reference_chemical_shift[i])
@@ -358,7 +370,7 @@ def _acquisition(result, ss, channel, ppm, carrier_offset, phase,
     nominal.sort(key=lambda x: x["hz"])
     for j, tr in enumerate(nominal):
         tr["outside"] = bool(nyquist is not None and not -nyquist <= tr["hz"] < nyquist)
-        linewidth = 0 if ss.evolution_mode == "unitary" else 1 / (np.pi * ss.T2[tr["spin"]])
+        linewidth = (0 if ss.evolution_mode == "unitary" else 1 / (np.pi * ss.T2[tr["spin"]])) + (lb or 0)
         tr["overlap"] = bool(any(
             abs(tr["hz"] - nominal[k]["hz"]) < max(1e-8, resolution or 0, linewidth)
             for k in (j - 1, j + 1) if 0 <= k < len(nominal)))
@@ -366,6 +378,7 @@ def _acquisition(result, ss, channel, ppm, carrier_offset, phase,
             tr["re"] = tr["im"] = None
     return {
         "channel": str(channel), "t": t.tolist(), "fid": _complex(fid),
+        "processed_fid": None if processed is None else _complex(processed), "line_broadening": lb,
         "hz": hz.tolist(), "ppm": shift.tolist(), "spectrum": _complex(spec),
         "peaks": peaks, "transitions": nominal, "coherences_supplied": supplied_state,
         "dwell": dwell, "nyquist": nyquist, "resolution": resolution,
@@ -470,39 +483,127 @@ def _capture(sim, readout=None, *, rho=None, tomography_result=None,
     }
 
 
-def dashboard(sim, readout=None, *, rho=None, tomography_result=None,
-              acquisition_rho=None, reference_time=None,
-              observation_start=None, observation_end=None,
-              channel=None, ppm=False, carrier_offset=0, phase=0,
-              spectral_width=None, filename="nmr_workbench.html",
-              open_browser=True, theme="dark"):
-    """Generate a standalone, offline HTML workbench using current results.
+def _dashboard_acquire(sim, channel, spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, line_broadening, observe, observation_amplitude):
+    """Perform the normal channel-specific experiment on independent copies."""
+    ss = sim.spin_system
+    channels = list(ss.channels) if channel is None else [channel]
+    if any(ch not in ss.channels for ch in channels):
+        raise ValueError("Unknown readout channel")
 
-    readout: sim.readout(...) result (tuple for one channel or dict of tuples).
-    rho: optional saved physical density matrix (e.g. before observation).
-        If provided, this is the explicit comparison reference for tomography.
-        Otherwise the current final state is shown; no residual is attributed
-        to tomography without a supplied reference.
-    tomography_result: previously acquired physical reconstructed density matrix.
-    acquisition_rho: optional state copied immediately before readout; used
-        solely for nominal transition coherences, not to fabricate signals.
-    reference_time / observation_start / observation_end: optional physical
-        timeline markers captured by the caller. Observation is not inferred
-        from anonymous RF/gradient events. If only observation_start is set,
-        the range is labeled 'After observation marker'.
-    ppm, carrier_offset, phase, spectral_width: metadata matching readout().
-        Values may be scalar or per-channel mappings; phase is in radians.
-        The browser can apply additional phase correction without altering
-        the passed spectrum.
+    # Copy the RNG too: use independent, reproducible receiver streams without
+    # advancing the caller's RNG or accidentally repeating the same noise.
+    seed_source = deepcopy(sim.rng)
+    acquisitions, states, branches = {}, {}, []
+    base_history = _capture_history(sim, ss, _epsilon(sim), None, None)
+    for ch in channels:
+        sw = _per_channel(spectral_width, ch)
+        td = _per_channel(time_domain_points, ch)
+        if sw is None or td is None:
+            raise ValueError(f"Missing spectral_width or time_domain_points for {ch}")
+        zf = _per_channel(zero_fill, ch, 2)
+        ph = _per_channel(phase, ch, 0)
+        fc = _per_channel(carrier_offset, ch, 0)
+        use_ppm = _per_channel(ppm, ch, False)
+        lb = _per_channel(line_broadening, ch, 0.0)
+        amp = _per_channel(observation_amplitude, ch, gates.HARD_AMPLITUDE)
+        if observe and (not np.isfinite(amp) or amp <= 0):
+            raise ValueError("Observation amplitude must be finite and positive")
+
+        experiment = deepcopy(sim)
+        if experiment.receiver_noise > 0:
+            experiment.rng = np.random.default_rng(int(seed_source.integers(0, 2**63-1)))
+        start = experiment.time
+        if observe:
+            experiment.observation_block(channel=ch, amplitude=amp)
+        end = experiment.time
+        states[ch] = experiment.rho.copy()
+        acquisitions[ch] = experiment.readout(sw, td, zero_fill=zf, phase=ph, carrier_offset=fc, ppm=use_ppm, channel=ch, line_broadening=lb)
+
+        history = _capture_history(experiment, experiment.spin_system, _epsilon(experiment), start if observe else None, end if observe else None)
+        if observe:
+            # Identify appended observation events by record boundaries, not
+            # ambiguous equal timestamps from zero-duration operations.
+            for key in ("pulse", "hamiltonian"):
+                if history[key] is not None:
+                    prefix_count = len(base_history[key])
+                    for old, recorded in zip(base_history[key], history[key][:prefix_count]):
+                        recorded["section"] = old["section"]
+                    for recorded in history[key][prefix_count:]:
+                        recorded["section"] = "observation"
+                        recorded["gate_index"] = None
+        # Share common history with the main timeline instead of exporting the
+        # full circuit once per channel. Fall back to a complete category if
+        # association metadata changed (e.g. a zero-duration event).
+        tails = {}
+        for key, records in history.items():
+            base = base_history[key]
+            if records is None:
+                tails[key] = None
+            elif base is not None and records[:len(base)] == base:
+                tails[key] = {"prefix": len(base), "records": records[len(base):]}
+            else:
+                tails[key] = {"prefix": 0, "records": records}
+        branches.append({"channel": str(ch), "start": float(start), "end": float(end), "observed": bool(observe), "observation_amplitude": float(amp) if observe else None, "final": _snapshot(states[ch], ss.n, _epsilon(sim)), "history": tails})
+
+    return acquisitions, states, branches
+
+
+def dashboard(sim, readout=None, *, rho=None, tomography_result=None, acquisition_rho=None, reference_time=None, observation_start=None, observation_end=None, channel=None, ppm=False, carrier_offset=0, phase=0, spectral_width=None, time_domain_points=None, zero_fill=2, line_broadening=0.0, observe=True, observation_amplitude=gates.HARD_AMPLITUDE, pre_broadening=False, post_broadening=True, filename="nmr_workbench.html", open_browser=True, theme="dark"):
+    """Generate an offline HTML workbench.
+
+    Automatic acquisition: provide spectral_width and time_domain_points.
+    Each selected channel gets its own deepcopy(sim), observation_block(channel=ch)
+    (unless observe=False), then readout() with the supplied parameters.
+    All readout parameters and observation_amplitude may be scalar or channel
+    mappings. Channel copies have independent reproducible receiver RNGs; the
+    caller's state, clock, history and RNG are not modified. The original circuit
+    is the main timeline, with separate observation branches. Line broadening
+    is performed by readout(), never by the HTML viewer.
+
+    Example:
+        dashboard(sim, spectral_width=150, time_domain_points={"H1": 5120, "C13": 512}, zero_fill={"H1": 2, "C13": 4}, line_broadening={"H1": 0.2, "C13": 0.5}, pre_broadening=True, post_broadening=True)
+
+    Explicit acquisition: pass readout= from sim.readout(), optionally with
+    channel-specific acquisition_rho and axis metadata. No new physics is
+    executed in this mode. Legacy four-item tuples have raw FIDs only.
+    With neither acquisition parameter nor readout, export existing state/history
+    only. Tomography remains explicitly supplied, not automatically performed.
+    For automatic acquisition, the current pre-observation density matrix is
+    the default comparison reference; pass rho/reference_time for an earlier one.
     """
+    if not all(isinstance(v, (bool, np.bool_)) for v in (observe, pre_broadening, post_broadening)):
+        raise ValueError("observe and broadening display flags must be Boolean")
     if theme not in ("dark", "light"):
         raise ValueError("theme must be 'dark' or 'light'")
+    branches = []
+    if readout is not None and time_domain_points is not None:
+        raise ValueError("Supply precomputed readout or automatic acquisition parameters, not both")
+    if readout is None and (spectral_width is not None or time_domain_points is not None):
+        if spectral_width is None or time_domain_points is None:
+            raise ValueError("Automatic acquisition requires spectral_width and time_domain_points")
+        if acquisition_rho is not None or observation_start is not None or observation_end is not None:
+            raise ValueError("Automatic acquisition records its own channel-specific observation states and times")
+        if rho is None:
+            if reference_time is not None and not _same_time(reference_time, sim.time):
+                raise ValueError("An earlier reference_time requires the corresponding saved rho")
+            rho = sim.rho.copy()
+            reference_time = sim.time if reference_time is None else reference_time
+        readout, acquisition_rho, branches = _dashboard_acquire(sim, channel, spectral_width, time_domain_points, zero_fill, phase, carrier_offset, ppm, line_broadening, observe, observation_amplitude)
     data = _capture(sim, readout, rho=rho, tomography_result=tomography_result,
                     acquisition_rho=acquisition_rho, reference_time=reference_time,
                     observation_start=observation_start, observation_end=observation_end,
                     channel=channel, ppm=ppm, carrier_offset=carrier_offset,
                     phase=phase, spectral_width=spectral_width)
     data["theme"] = theme
+    data["branches"] = branches
+    data["pre_broadening"] = bool(pre_broadening)
+    data["post_broadening"] = bool(post_broadening)
+    for result in data["readouts"]:
+        matrix = _per_channel(acquisition_rho, result["channel"])
+        if matrix is not None:
+            result["acquisition_state"] = _snapshot(_matrix(matrix, shape=(sim.spin_system.dim, sim.spin_system.dim)), sim.spin_system.n, _epsilon(sim))
+        else:
+            result["acquisition_state"] = None
     payload = json.dumps(data, default=_plain, allow_nan=False, ensure_ascii=False,
                          separators=(",", ":")).replace("<", "\\u003c")
     template = Path(__file__).with_name("workbench.html").read_text(encoding="utf-8")
@@ -834,7 +935,6 @@ def plot_readout(readout, *, view="both", channel=None, ppm=False, imaginary=Tru
         raise ValueError("Invalid view")
 
     pairs = list(_readout_items(readout, channel))
-
     original = {str(key): value for key, value in readout.items()} if isinstance(readout, Mapping) else {str(channel or "Readout"): readout}
     if view != "spectrum" and post_broadening and any(not hasattr(original[ch], "processed_fid") for ch, _ in pairs):
         raise ValueError("Processed FID unavailable; pass ReadoutResult or select pre_broadening=True, post_broadening=False")
